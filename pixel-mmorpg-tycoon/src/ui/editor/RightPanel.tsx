@@ -3,6 +3,7 @@ import { t, t as tr } from '@/i18n';
 import { getTerrain, TERRAINS } from '@/data/terrain';
 import type { GameSession } from '@/session/GameSession';
 import { useEditorStore } from '@/stores/editorStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { TerrainSwatch } from '../components/TilePreview';
 import { Minimap } from './Minimap';
 import { SelectionInspector } from './inspectors/SelectionInspector';
@@ -48,10 +49,17 @@ export function RightPanel({ session }: { session: GameSession }) {
   const walkable = counts.reduce((a, c, id) => (getTerrain(id).walkable ? a + c : a), 0);
   const grid = session.runtime.grid;
   const sel = getTerrain(terrain);
+  const rightAuto = useSettingsStore((s) => s.rightAuto);
+  const updateSettings = useSettingsStore((s) => s.update);
+  const clearPick = () => { useEditorStore.getState().select(null); useEditorStore.getState().setFocusPlayer(null); };
 
   return (
     <div className="side-panel panel scroll">
-      <div className="panel-header">{t('Minimap')}</div>
+      <div className="panel-header">
+        {t('Minimap')}
+        {rightAuto && <button className="btn small pin-btn" title={t('Close')} onClick={clearPick}>✕</button>}
+        <button className={`btn small pin-btn ${rightAuto ? '' : 'active'}`} title={rightAuto ? t('Pin the panel (always shown)') : t('Unpin: the panel slides in when something is selected')} onClick={() => updateSettings({ rightAuto: !rightAuto })}>📌</button>
+      </div>
       <div className="section">
         <Minimap session={session} />
       </div>

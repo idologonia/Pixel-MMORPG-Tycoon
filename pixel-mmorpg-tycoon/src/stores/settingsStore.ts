@@ -23,6 +23,8 @@ export interface Settings {
   hideLeft: boolean;
   hideRight: boolean;
   hideLog: boolean;
+  /** Info panel: pinned (always shown) or slides in over the map when something is selected. */
+  rightAuto: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideLeft: false,
   hideRight: false,
   hideLog: false,
+  rightAuto: false,
 };
 
 interface SettingsState extends Settings {

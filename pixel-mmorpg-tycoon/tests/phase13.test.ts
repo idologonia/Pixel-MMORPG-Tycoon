@@ -61,8 +61,9 @@ describe('audit fixes', () => {
     const ed = new EntityEditor(() => w.rt, new History(20, () => undefined));
     const r = ed.addRegion('wilderness', { x: area.x, y: area.y, w: area.w, h: area.h });
     ed.update('regions', r.id, { minLevel: 20, maxLevel: 30 });
-    const after = w.brain.huntingAreas(p).find((x) => x.areaId === target.areaId)!;
-    expect(after.score).toBeLessThan(target.score);
+    // Too-high regions are off-limits altogether.
+    const after = w.brain.huntingAreas(p).find((x) => x.areaId === target.areaId);
+    expect(after).toBeUndefined();
   });
 
   it('difficulty changes how harsh players are', () => {

@@ -42,12 +42,14 @@ function Editor({ session }: { session: GameSession }) {
   useAutosave(session);
   useWorldMusic(session);
   const interiorId = useEditorStore((s) => s.interiorId);
-  const layout = { hideLeft: useSettingsStore((s) => s.hideLeft), hideRight: useSettingsStore((s) => s.hideRight), hideLog: useSettingsStore((s) => s.hideLog) };
+  const layout = { hideLeft: useSettingsStore((s) => s.hideLeft), hideRight: useSettingsStore((s) => s.hideRight), hideLog: useSettingsStore((s) => s.hideLog), rightAuto: useSettingsStore((s) => s.rightAuto) };
+  const picked = useEditorStore((s) => !!s.selection || !!s.focusPlayer);
+  const float = layout.rightAuto && !layout.hideRight;
   const setInterior = useEditorStore((s) => s.setInterior);
   const dungeonId = useEditorStore((s) => s.dungeonId);
 
   return (
-    <div className={`editor ${layout.hideLeft ? 'no-left' : ''} ${layout.hideRight ? 'no-right' : ''} ${layout.hideLog ? 'no-log' : ''}`}>
+    <div className={`editor ${layout.hideLeft ? 'no-left' : ''} ${layout.hideRight || float ? 'no-right' : ''} ${float ? 'right-float' : ''} ${float && picked ? 'right-open' : ''} ${layout.hideLog ? 'no-log' : ''}`}>
       <TopBar />
       <TabBar />
       <div className="editor-main">

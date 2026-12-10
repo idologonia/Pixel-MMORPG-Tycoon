@@ -2003,4 +2003,9 @@ export const uk: Record<string, string> = {
   "Pick a creature, then paint its spawn area with the brush. Paint next to an area of the same creature to grow it; the eraser cuts areas down.": "Оберіть монстра й малюйте його зону спавну пензлем. Малюйте поруч із зоною того ж монстра, щоб її розширити; гумка зрізає зони.",
   "Spawn eraser": "Гумка спавну",
   "Edit with the brush": "Редагувати пензлем",
+  'Distribute levels': 'Розподілити рівні',
+  'Towns stay open to everyone; other regions get levels from their monsters or their distance to the player spawn. Players never enter a region more than one level below its minimum.': 'Міста відкриті для всіх; інші регіони отримують рівні за своїми монстрами або відстанню від точки появи гравців. Гравці не заходять у регіон, якщо їхній рівень нижчий за мінімальний більш ніж на 1.',
+  'Close': 'Закрити',
+  'Pin the panel (always shown)': 'Закріпити панель (завжди видно)',
+  'Unpin: the panel slides in when something is selected': 'Відкріпити: панель виїжджає, коли щось вибрано',
 };

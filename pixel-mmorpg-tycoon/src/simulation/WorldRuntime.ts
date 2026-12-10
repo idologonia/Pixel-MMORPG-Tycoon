@@ -1,3 +1,4 @@
+import { areaTiles, fillHoles, shapeFrom } from './spawnShape';
 import { EventBus } from '@/core/EventBus';
 import type { EntityId } from '@/core/ids';
 import { TileGrid } from '@/models/TileGrid';
@@ -60,6 +61,13 @@ export class WorldRuntime {
     return !pr || this.config.gameMode !== 'standard' || pr.unlocked.includes(key);
   }
 
+  /** Minimum player level the regions at a tile ask for (0 when ungated). */
+  levelGate(x: number, y: number): number {
+    let g = 0;
+    for (const r of this.entities.list('regions')) if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h && r.minLevel > g) g = r.minLevel;
+    return g;
+  }
+
   constructor(save: WorldSave) {
     this.id = save.id;
     this.name = save.name;
@@ -70,6 +78,14 @@ export class WorldRuntime {
     this.clock = { ...save.clock };
     this.camera = save.camera ? { ...save.camera } : undefined;
     this.entities = new EntityStore(save.entities);
+    // Older painted spawn areas had holes cut by trees/chests: heal them.
+    for (const a of this.entities.list('spawnAreas')) {
+      if (!a.cells) continue;
+      const tiles = areaTiles(a, this.grid.width);
+      const n = tiles.size;
+      fillHoles(tiles, this.grid.width);
+      if (tiles.size !== n) Object.assign(a, shapeFrom(tiles, this.grid.width));
+    }
     this.rpg = structuredClone(save.rpg);
     this.sim = structuredClone(save.sim);
     this.studio = structuredClone(save.studio);

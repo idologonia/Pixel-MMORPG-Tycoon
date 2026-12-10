@@ -364,7 +364,7 @@ export function generateStarterContent(world: WorldRuntime, npcCount: number, se
   if (wild >= 8) {
     const forestRect = findLand(world, wild, regions);
     if (forestRect) {
-      const reg: Region = { id: createId('reg'), name: tr('Whispering Woods'), type: 'forest', ...forestRect, minLevel: 3, maxLevel: 8 };
+      const reg: Region = { id: createId('reg'), name: tr('Whispering Woods'), type: 'forest', ...forestRect, minLevel: 2, maxLevel: 8 };
       world.entities.add('regions', reg);
       regions.push(reg);
       populateRegion(world, null, reg, seed + 1);

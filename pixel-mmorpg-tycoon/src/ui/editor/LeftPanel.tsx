@@ -154,9 +154,12 @@ function RegionsSection({ session }: { session: GameSession }) {
         <b>{tr(getRegionType(ed.regionType).name)}:</b> {tr(getRegionType(ed.regionType).description)}
         {' '}<span className={getRegionType(ed.regionType).pvp === 'none' ? 'good-text' : 'bad-text'}>{tr(PVP_LABEL[getRegionType(ed.regionType).pvp])}</span>
       </div>
+      <button className="btn small" title={tr('Towns stay open to everyone; other regions get levels from their monsters or their distance to the player spawn. Players never enter a region more than one level below its minimum.')} onClick={() => session.entities.autoLevels()}>
+        📊 {tr('Distribute levels')}
+      </button>
       <EntityList
         title={`${tr('Regions')} (${regions.length})`}
-        items={regions.map((r) => ({ id: r.id, label: r.name, sub: `${tr(getRegionType(r.type).name)} · ${r.w}×${r.h}`, x: r.x + r.w / 2, y: r.y + r.h / 2 }))}
+        items={regions.map((r) => ({ id: r.id, label: r.name, sub: `${tr(getRegionType(r.type).name)} · ${tr('Lv')} ${r.minLevel}-${r.maxLevel}`, x: r.x + r.w / 2, y: r.y + r.h / 2 }))}
         col="regions"
         session={session}
       />

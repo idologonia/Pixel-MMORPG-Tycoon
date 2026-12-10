@@ -1,4 +1,4 @@
-import { areaTiles, countFor, shapeFrom } from '@/simulation/spawnShape';
+import { areaTiles, countFor, fillHoles, shapeFrom } from '@/simulation/spawnShape';
 import { createId, type EntityId } from '@/core/ids';
 import { t as tr } from '@/i18n';
 import { getCreatureType, type CreatureType } from '@/data/creatureTypes';
@@ -173,6 +173,35 @@ export class EntityEditor {
     return region;
   }
 
+  /**
+   * Global level distribution: towns are open to everyone, other regions get a
+   * range from the monsters living in them, or from their distance to the
+   * player spawn when they have none.
+   */
+  autoLevels(): number {
+    const objs = this.rt.entities.list('objects');
+    const sp = objs.find((o) => o.kind === 'player_spawn');
+    const ox = sp ? sp.x : this.rt.grid.width / 2, oy = sp ? sp.y : this.rt.grid.height / 2;
+    const tpls = this.rt.entities.list('creatureTemplates').filter((t) => !t.boss);
+    const top = Math.max(10, ...tpls.map((t) => t.level));
+    const regions = this.rt.entities.list('regions');
+    const far = Math.max(1, ...regions.map((r) => Math.hypot(r.x + r.w / 2 - ox, r.y + r.h / 2 - oy)));
+    const areas = this.rt.entities.list('spawnAreas').filter((a) => !a.lair && !a.eventId);
+    const changes: (EntityChange | null)[] = [];
+    for (const r of regions) {
+      let min: number, max: number;
+      if (getRegionType(r.type).safe) { min = 1; max = Math.max(5, Math.min(r.maxLevel, top)); }
+      else {
+        const lv = areas.filter((a) => a.x + a.w / 2 >= r.x && a.y + a.h / 2 >= r.y && a.x + a.w / 2 < r.x + r.w && a.y + a.h / 2 < r.y + r.h)
+          .map((a) => this.rt.entities.get('creatureTemplates', a.templateId)?.level ?? 0).filter((l) => l > 0);
+        if (lv.length) { min = Math.max(1, Math.min(...lv) - 2); max = Math.max(...lv) + 2; }
+        else { const d = Math.hypot(r.x + r.w / 2 - ox, r.y + r.h / 2 - oy) / far; min = Math.max(1, Math.round(1 + d * (top - 4))); max = min + 4; }
+      }
+      if (min !== r.minLevel || max !== r.maxLevel) changes.push(this.rt.entities.update('regions', r.id, { minLevel: min, maxLevel: max }));
+    }
+    return this.commit(tr('Distribute levels'), changes).length;
+  }
+
   moveRect(col: 'regions' | 'spawnAreas', id: EntityId, r: TileRect): void {
     this.commit(tr('Move area'), [this.rt.entities.update(col, id, r as Partial<Item<typeof col>>)]);
   }
@@ -213,8 +242,8 @@ export class EntityEditor {
     const touching = areas.filter((a) => a.templateId === templateId && [...areaTiles(a, W)].some((i) => near.has(i)));
     const tiles = new Set(stroke);
     for (const a of touching) for (const i of areaTiles(a, W)) tiles.add(i);
-    // Only walkable tiles count.
-    for (const i of [...tiles]) if (!this.rt.nav.isWalkable(i % W, Math.floor(i / W))) tiles.delete(i);
+    // Objects (trees, chests…) never cut holes: spawning itself skips blocked tiles.
+    fillHoles(tiles, W);
     const shape = shapeFrom(tiles, W);
     if (!shape) return 0;
     if (touching.length) {

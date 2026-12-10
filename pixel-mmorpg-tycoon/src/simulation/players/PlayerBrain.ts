@@ -101,6 +101,7 @@ export class PlayerBrain {
       // Boss lairs are raid content: nobody solos them (raids are organised by RaidService).
       if (area.lair) continue;
       if (templateId && tpl.id !== templateId) continue;
+      if (!templateId && this.world.levelGate(Math.floor(area.x + area.w / 2), Math.floor(area.y + area.h / 2)) > p.level + 1) continue;
       const diff = tpl.level - p.level;
       const hunters = this.pm.huntersIn(area.id);
       const crowd = hunters / Math.max(1, area.maxCount);

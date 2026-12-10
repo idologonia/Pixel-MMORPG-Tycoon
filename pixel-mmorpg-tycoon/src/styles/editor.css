@@ -308,3 +308,12 @@ button.link { background: none; border: none; color: var(--cyan); cursor: pointe
 .editor.no-right .editor-main { grid-template-columns: 252px minmax(0, 1fr); }
 .editor.no-left.no-right .editor-main { grid-template-columns: minmax(0, 1fr); }
 .editor.no-left .editor-main > :first-child, .editor.no-right .editor-main > :last-child { display: none; }
+
+/* ---------- Auto (unpinned) info panel: slides in over the map on selection ---------- */
+.editor-main { position: relative; }
+.editor.right-float .editor-main > :last-child {
+  display: block; position: absolute; top: 0; right: 0; bottom: 0; width: 300px; max-width: 85vw; z-index: 30;
+  transform: translateX(105%); transition: transform 0.18s ease-out; box-shadow: -6px 0 18px rgba(0, 0, 0, 0.45);
+}
+.editor.right-float.right-open .editor-main > :last-child { transform: translateX(0); }
+.panel-header .pin-btn { float: right; min-width: 0; padding: 0 6px; line-height: 1.3; font-size: 13px; }

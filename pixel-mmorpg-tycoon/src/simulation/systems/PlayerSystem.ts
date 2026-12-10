@@ -494,6 +494,16 @@ export class PlayerSystem implements SimulationSystem {
   private moveTo(a: Actor, x: number, y: number, speed: number, reach = 1.5): boolean {
     if (Math.hypot(a.x - (x + 0.5), a.y - (y + 0.5)) <= reach) { a.moving = false; a.path = null; return true; }
     const m = this.mind(a.id);
+    // Regions with a minimum level are off-limits until the player reaches it
+    // (unless they already stand inside one, e.g. after respawning there).
+    const gate = this.world().levelGate(x, y);
+    if (gate > 1) {
+      const p = this.pm.get(a.id);
+      if (p && p.level < gate - 1 && this.world().levelGate(Math.floor(a.x), Math.floor(a.y)) < gate) {
+        a.moving = false; a.path = null; m.portal = null; a.state = 'idle'; this.done(m, this.mgr.tick);
+        return false;
+      }
+    }
     if (m.portal) { this.usePortal(a, m, speed); return false; }
     if (!a.path || a.goalX !== x || a.goalY !== y) {
       // Don't hammer the pathfinder with a goal that just failed (e.g. another island).

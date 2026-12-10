@@ -47,3 +47,32 @@ export function shapeFrom(tiles: Set<number>, mapW: number): Shape | null {
 export function countFor(tiles: number): number {
   return Math.max(1, Math.min(15, Math.round(tiles / 20)));
 }
+
+/** Fill small enclosed holes (left by objects in older saves) inside a painted set. */
+export function fillHoles(tiles: Set<number>, mapW: number, maxHole = 16): void {
+  const shape = shapeFrom(tiles, mapW);
+  if (!shape || !shape.cells) return;
+  const { x: x0, y: y0, w, h } = shape;
+  const seen = new Set<number>();
+  for (let ly = 0; ly < h; ly++) for (let lx = 0; lx < w; lx++) {
+    const g = (y0 + ly) * mapW + x0 + lx;
+    if (tiles.has(g) || seen.has(g)) continue;
+    const comp: number[] = [];
+    let open = false;
+    const stack = [[lx, ly]];
+    seen.add(g);
+    while (stack.length) {
+      const [cx, cy] = stack.pop()!;
+      comp.push((y0 + cy) * mapW + x0 + cx);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) { open = true; continue; }
+        const ng = (y0 + ny) * mapW + x0 + nx;
+        if (tiles.has(ng) || seen.has(ng)) continue;
+        seen.add(ng);
+        stack.push([nx, ny]);
+      }
+    }
+    if (!open && comp.length <= maxHole) for (const c of comp) tiles.add(c);
+  }
+}
