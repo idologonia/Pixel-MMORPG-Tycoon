@@ -320,3 +320,9 @@ React UI ──(Zustand: інструмент, налаштування)──�
 - Анімація води/лави — перемальовування двох рядків тайлсету, а не тайлів карти.
 - Fixed timestep з обмеженням тіків на кадр; `interval` у системах для розподілу важкої роботи.
 - Phaser вантажиться ліниво (окремий chunk) — меню стартує швидко.
+
+## v25 — gear economy and visible sets
+
+- Set tiers: 1 / 5 / 10 / 18 / 26 / 36 / 50 (Novice → Legend). Set price ≈ `120 + 18·level^1.7`: lv5 ≈ 360, lv10 ≈ 920, lv18 ≈ 2300, lv50 ≈ 12,600. Old worlds are migrated automatically and set item ids are kept.
+- Players sell junk: gear that isn't an upgrade, duplicates, extra potions, and materials not needed for quests. Bags stay clean and there is more gold to spend on gear.
+- Set gear shows on characters: armour colours by material (12 materials), a coloured helmet, a cape and a shield.

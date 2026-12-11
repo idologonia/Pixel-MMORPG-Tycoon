@@ -660,10 +660,7 @@ export class PlayerSystem implements SimulationSystem {
         a.state = 'idle';
         const trader = this.pm.trader(p);
         let traded = false;
-        for (const s of this.econ.sellable({ inventory: p.inventory })) {
-          const it = world.entities.get('items', s.itemId);
-          if (it && ((it.stats.heal ?? 0) > 0)) continue; // keep healing items
-          if (it && it.slot !== 'none' && it.levelReq > p.level) continue; // keep future gear
+        for (const s of this.brain.junk(p)) {
           if (this.auction?.isDropOnly(s.itemId)) continue; // rare loot goes to the auction house
           if (this.econ.sellToMerchant(trader, act.merchantId, s.itemId, s.qty) > 0) traded = true;
         }

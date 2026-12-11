@@ -10,7 +10,8 @@ import { TerrainId, TILE_SIZE } from '@/data/terrain';
 import type { GameSession } from '@/session/GameSession';
 import type { Actor } from '@/simulation/actors/Actor';
 import { ATTACK_COOLDOWN_TICKS } from '@/simulation/actors/combat';
-import { gearCode } from '../sprites/characterArt';
+import { gearCode, MATERIAL_LOOKS, drawGearedPose, PLAYER_LOOKS, PLAYER_POSES, type GearVisual } from '../sprites/characterArt';
+import { ArtCanvas, ART_SCALE } from '../sprites/ArtCanvas';
 import type { PlayerState } from '@/models/sim';
 import { audio } from '@/audio/AudioEngine';
 
@@ -203,20 +204,49 @@ export class EntityRenderer {
     return Math.abs(h);
   }
 
-  private gearCache = new Map<string, { key: string; code: string }>();
+  private gearCache = new Map<string, { key: string; tex: string; code: string }>();
 
-  /** Visible armour: chest tier by defense, helmet if anything is worn on the head. */
-  private gear(p: PlayerState): string {
-    const chest = p.equipment.chest, head = p.equipment.head;
-    const key = `${chest ?? ''}|${head ?? ''}`;
+  private material(itemId: string | undefined): string {
+    const it = itemId ? this.session.runtime.entities.get('items', itemId) : undefined;
+    const m = it?.icon?.split('_').pop() ?? '';
+    return m in MATERIAL_LOOKS ? m : '';
+  }
+
+  /** Visible gear: set materials (armour, helm, cape, shield) or the old defense tier. */
+  private gear(p: PlayerState): { tex: string; code: string } {
+    const e = p.equipment;
+    const key = `${e.chest ?? ''}|${e.head ?? ''}|${e.back ?? ''}|${e.offhand ?? ''}|${p.classKey}`;
     const hit = this.gearCache.get(p.id);
-    if (hit && hit.key === key) return hit.code;
-    const it = chest ? this.session.runtime.entities.get('items', chest) : undefined;
+    if (hit && hit.key === key) return hit;
+    const it = e.chest ? this.session.runtime.entities.get('items', e.chest) : undefined;
     const def = it?.stats.defense ?? 0;
     const tier = !it ? 0 : def >= 15 ? 3 : def >= 6 ? 2 : 1;
-    const code = gearCode(tier, !!head);
-    this.gearCache.set(p.id, { key, code });
-    return code;
+    const off = e.offhand ? this.session.runtime.entities.get('items', e.offhand) : undefined;
+    const g: GearVisual = {
+      mat: this.material(e.chest) || (['', 'leather', 'iron', 'steel'][tier]),
+      helm: this.material(e.head),
+      cape: e.back ? this.material(e.back) || 'crimson' : '',
+      shield: off && /shield/i.test(off.icon ?? '') ? this.material(e.offhand) || 'iron' : '',
+    };
+    let out: { key: string; tex: string; code: string };
+    if (!this.material(e.chest) && !g.helm && !g.cape && !g.shield) out = { key, tex: ATLAS_KEY, code: gearCode(tier, !!e.head) };
+    else out = { key, tex: this.gearTexture(p.classKey, g), code: '' };
+    this.gearCache.set(p.id, out);
+    return out;
+  }
+
+  /** Lazily paint one strip of poses for a class + gear combo. */
+  private gearTexture(cls: string, g: GearVisual): string {
+    const name = `plg:${cls}:${g.mat}:${g.helm}:${g.cape}:${g.shield}`;
+    if (this.scene.textures.exists(name)) return name;
+    const base = PLAYER_LOOKS[cls] ?? PLAYER_LOOKS.warrior;
+    const canvas = document.createElement('canvas');
+    canvas.width = S * PLAYER_POSES.length; canvas.height = S;
+    const ctx = canvas.getContext('2d')!;
+    PLAYER_POSES.forEach((pose, i) => drawGearedPose(new ArtCanvas(ctx, i * S, 0, S / ART_SCALE, S / ART_SCALE), base, g, pose));
+    const tex = this.scene.textures.addCanvas(name, canvas)!;
+    PLAYER_POSES.forEach((pose, i) => tex.add(pose, 0, i * S, 0, S, S));
+    return name;
   }
 
   private isAfk(a: Actor): boolean {
@@ -252,12 +282,14 @@ export class EntityRenderer {
     return `idle${Math.floor(t / 600) % 2}`;
   }
 
-  private actorFrame(a: Actor, moving: boolean): { frame: string; scale: number; quest: boolean; live?: boolean; clanColor?: number; boss?: boolean; afk?: boolean } {
+  private actorFrame(a: Actor, moving: boolean): { tex?: string; frame: string; scale: number; quest: boolean; live?: boolean; clanColor?: number; boss?: boolean; afk?: boolean } {
     const anim = moving ? Math.floor(this.time / 180 + (a.id.charCodeAt(a.id.length - 1) % 2)) % 2 : 0;
     if (a.kind === 'player') {
       const p = this.session.players.get(a.defId);
       const clan = p?.clanId ? this.session.clans.get(p.clanId) : undefined;
-      return { frame: `pl:${p?.classKey ?? 'warrior'}:${this.playerPose(a, moving)}${p ? this.gear(p) : ''}`, scale: 1, quest: false, live: !!p?.streamer, clanColor: clan ? parseInt(clan.color.slice(1), 16) : undefined, afk: this.isAfk(a) };
+      const gv = p ? this.gear(p) : undefined;
+      const pose = this.playerPose(a, moving);
+      return { tex: gv?.tex, frame: gv && gv.tex !== ATLAS_KEY ? pose : `pl:${p?.classKey ?? 'warrior'}:${pose}${gv?.code ?? ''}`, scale: 1, quest: false, live: !!p?.streamer, clanColor: clan ? parseInt(clan.color.slice(1), 16) : undefined, afk: this.isAfk(a) };
     }
     if (a.kind === 'npc') {
       const def = this.session.actors.npcDef(a);
@@ -318,7 +350,7 @@ export class EntityRenderer {
       const f = this.actorFrame(a, moving);
       // Attack lunge: a quick step towards the target right after striking.
       const lunge = a.state === 'attack' && a.attackCd > ATTACK_COOLDOWN_TICKS - 3 ? a.facing * 3 : 0;
-      spr.setVisible(true).setFrame(f.frame).setPosition(px + lunge, py + 6).setScale(f.scale).setDepth(entityDepth(py + 6));
+      spr.setVisible(true).setTexture(f.tex ?? ATLAS_KEY, f.frame).setPosition(px + lunge, py + 6).setScale(f.scale).setDepth(entityDepth(py + 6));
       // Standing players look around now and then.
       const lookAround = a.kind === 'player' && !moving && a.state !== 'attack' && Math.floor((this.time + (this.seed(a) % 3000)) / 2500) % 3 === 2;
       spr.setFlipX(lookAround ? a.facing > 0 : a.facing < 0);

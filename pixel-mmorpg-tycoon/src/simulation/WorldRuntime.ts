@@ -1,3 +1,4 @@
+import { GEAR_SETS_VERSION, upgradeSetItems } from '@/data/gearSets';
 import { areaTiles, fillHoles, shapeFrom } from './spawnShape';
 import { EventBus } from '@/core/EventBus';
 import type { EntityId } from '@/core/ids';
@@ -78,6 +79,14 @@ export class WorldRuntime {
     this.clock = { ...save.clock };
     this.camera = save.camera ? { ...save.camera } : undefined;
     this.entities = new EntityStore(save.entities);
+    this.rpg = structuredClone(save.rpg);
+    // Built-in gear sets changed (levels/prices): update the world's set items in place.
+    if ((this.rpg.gearSetsVersion ?? 1) < GEAR_SETS_VERSION) {
+      const { updated, added } = upgradeSetItems(this.entities.list('items'));
+      for (const it of updated) Object.assign(this.entities.get('items', it.id)!, it);
+      for (const it of added) this.entities.add('items', it);
+      this.rpg.gearSetsVersion = GEAR_SETS_VERSION;
+    }
     // Older painted spawn areas had holes cut by trees/chests: heal them.
     for (const a of this.entities.list('spawnAreas')) {
       if (!a.cells) continue;
@@ -86,7 +95,6 @@ export class WorldRuntime {
       fillHoles(tiles, this.grid.width);
       if (tiles.size !== n) Object.assign(a, shapeFrom(tiles, this.grid.width));
     }
-    this.rpg = structuredClone(save.rpg);
     this.sim = structuredClone(save.sim);
     this.studio = structuredClone(save.studio);
     this.objectIndex = new ObjectIndex(this);

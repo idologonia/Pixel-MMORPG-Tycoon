@@ -11,7 +11,6 @@ import { getRegionType, type PvpRule } from '@/data/regionTypes';
 import { doorTile, SOCIAL_FURNITURE } from '@/data/furniture';
 import type { PlayerState } from '@/models/sim';
 import { unlockedSkills } from '@/systems/rpg/progression';
-import { totalUnits } from '@/systems/rpg/inventory';
 import { sellPrice } from '@/systems/rpg/pricing';
 import type { ActorManager } from '../actors/ActorManager';
 import type { Actor } from '../actors/Actor';
@@ -331,6 +330,38 @@ export class PlayerBrain {
     }, 0);
   }
 
+  /**
+   * What a player is happy to sell: gear that is not an upgrade (duplicates,
+   * worse than what they wear, or far above their level), surplus potions and
+   * food, and materials no active quest needs. Quest items are never sold.
+   */
+  junk(p: PlayerState): { itemId: EntityId; qty: number }[] {
+    const out: { itemId: EntityId; qty: number }[] = [];
+    const needed = new Set<EntityId>();
+    for (const pq of p.quests) {
+      if (pq.status !== 'active') continue;
+      for (const o of this.world.entities.get('quests', pq.questId)?.objectives ?? []) if (o.targetId && (o.type === 'collect' || o.type === 'gather' || o.type === 'deliver')) needed.add(o.targetId);
+    }
+    let heals = 0, mana = 0;
+    const keptFuture = new Set<string>();
+    for (const s of p.inventory) {
+      const it = this.world.entities.get('items', s.itemId);
+      if (!it || it.value <= 0 || it.category === 'quest' || needed.has(it.id)) continue;
+      if (it.slot !== 'none') {
+        const cur = p.equipment[it.slot] ? this.world.entities.get('items', p.equipment[it.slot]!) : undefined;
+        const better = !cur || this.pm.itemScore(it) > this.pm.itemScore(cur);
+        // Keep one upgrade for soon (up to 4 levels ahead); everything else goes.
+        if (better && it.levelReq <= p.level + 4 && !keptFuture.has(it.slot)) { keptFuture.add(it.slot); if (s.qty > 1) out.push({ itemId: it.id, qty: s.qty - 1 }); continue; }
+        out.push({ itemId: it.id, qty: s.qty });
+        continue;
+      }
+      if ((it.stats.heal ?? 0) > 0) { const keep = Math.max(0, 6 - heals); heals += Math.min(keep, s.qty); if (s.qty > keep) out.push({ itemId: it.id, qty: s.qty - keep }); continue; }
+      if ((it.stats.restoreMana ?? 0) > 0) { const keep = Math.max(0, 5 - mana); mana += Math.min(keep, s.qty); if (s.qty > keep) out.push({ itemId: it.id, qty: s.qty - keep }); continue; }
+      out.push({ itemId: it.id, qty: s.qty });
+    }
+    return out;
+  }
+
   /** Choose the next activity. */
   plan(p: PlayerState, a: Actor, current: Activity | null): Activity {
     const w = playerWeights(p);
@@ -365,10 +396,14 @@ export class PlayerBrain {
       if (trainer) add('npc', 0.7, () => ({ kind: 'npc', npcId: trainer, purpose: 'train' }));
     }
 
-    const sellable = totalUnits(this.econ.sellable({ inventory: p.inventory } as never));
+    // Sell what they don't need: duplicates, worse gear, piles of loot. Traders do it eagerly.
+    const junk = this.junk(p);
+    const junkSlots = junk.length;
     const slotsUsed = p.inventory.length;
-    if (slotsUsed >= 18 || sellable >= 15 || (sellable >= 6 && w.trade > 1)) {
-      add('trade', slotsUsed >= 20 ? 0.9 : 0.35 + 0.35 * w.trade, () => {
+    const junkValue = junk.reduce((n, s) => n + (this.world.entities.get('items', s.itemId)?.value ?? 0) * s.qty, 0);
+    if (junkSlots >= 3 || junkValue >= 60 || slotsUsed >= 16 || (junkSlots >= 1 && w.trade > 1)) {
+      const urgency = Math.min(0.5, junkSlots * 0.05 + junkValue / 1500) + (slotsUsed >= 20 ? 0.3 : 0) + (this.isSafe(Math.floor(a.x), Math.floor(a.y)) ? 0.1 : 0);
+      add('trade', Math.min(0.95, 0.35 + 0.25 * w.trade + urgency), () => {
         const m = this.econ.pickMerchant(a);
         return m ? { kind: 'trade', merchantId: m.id } : null;
       });

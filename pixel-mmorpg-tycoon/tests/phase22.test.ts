@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { buildWorld } from './bench';
+import { createSetItems, SET_TIERS, targetSetPrice, upgradeSetItems } from '@/data/gearSets';
+import { MATERIAL_LOOKS } from '@/game/sprites/characterArt';
+
+describe('phase 22: gear economy and visible sets', () => {
+  it('set tiers have no big level gaps and prices rise with level', () => {
+    const lv = SET_TIERS.map((t) => t.level);
+    for (let i = 1; i < lv.length; i++) expect(lv[i] - lv[i - 1]).toBeLessThanOrEqual(14);
+    expect(lv.some((l) => l >= 5 && l <= 10)).toBe(true);
+    for (let l = 2; l <= 50; l++) expect(targetSetPrice(l)).toBeGreaterThan(targetSetPrice(l - 1));
+  });
+
+  it('old worlds get the new tiers without losing set item ids', () => {
+    const items = createSetItems().filter((i) => i.key!.endsWith('_1_chest') || i.key!.endsWith('_2_chest'));
+    const { updated, added } = upgradeSetItems(items);
+    expect(updated.length).toBe(items.length);
+    expect(added.length).toBeGreaterThan(0);
+  });
+
+  it('every set material has a sprite palette', () => {
+    for (const i of createSetItems()) expect(MATERIAL_LOOKS[i.icon!.split('_').pop()!]).toBeDefined();
+  });
+
+  it('players sell duplicate junk but keep useful items', () => {
+    const w = buildWorld({ size: 96, npcs: 10, seed: 2 });
+    const p = w.players.join()!;
+    const potion = w.rt.entities.list('items').find((i) => (i.stats.heal ?? 0) > 0)!;
+    const junkGear = w.rt.entities.list('items').filter((i) => i.slot === 'chest' && i.levelReq <= 1);
+    p.inventory = [{ itemId: potion.id, qty: 12 }, ...junkGear.slice(0, 3).map((i) => ({ itemId: i.id, qty: 1 })), ...junkGear.slice(0, 2).map((i) => ({ itemId: i.id, qty: 1 }))];
+    const sell = w.brain.junk(p);
+    expect(sell.length).toBeGreaterThan(0);
+    expect(sell.find((s) => s.itemId === potion.id)?.qty).toBe(6);
+  });
+});

@@ -2233,4 +2233,6 @@ export const uk: Record<string, string> = {
   "new armor set :D": "новий комплект броні :D",
   "fashion > stats": "мода > статів",
   "full set, no more farming pieces": "повний комплект, більше не фармлю частинки",
+  'Apprentice': 'Учень',
+  'Hero': 'Герой',
 };

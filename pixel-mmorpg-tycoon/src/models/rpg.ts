@@ -140,4 +140,6 @@ export interface ProgressionConfig {
 export interface RpgConfig {
   economy: EconomyConfig;
   progression: ProgressionConfig;
+  /** Version of the built-in gear sets the world's set items follow. */
+  gearSetsVersion?: number;
 }

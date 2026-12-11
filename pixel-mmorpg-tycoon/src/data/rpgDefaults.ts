@@ -196,7 +196,7 @@ export const DEFAULT_PROGRESSION_RULES: Omit<ProgressionConfig, 'classes'> = {
 
 export function createDefaultRpg(startingGold = DEFAULT_ECONOMY.treasury): RpgConfig {
   return {
-    economy: { ...DEFAULT_ECONOMY, currencyName: t(DEFAULT_ECONOMY.currencyName), treasury: startingGold, rarityMultipliers: { ...DEFAULT_ECONOMY.rarityMultipliers } },
+    economy: { ...DEFAULT_ECONOMY, currencyName: t(DEFAULT_ECONOMY.currencyName), treasury: startingGold, rarityMultipliers: { ...DEFAULT_ECONOMY.rarityMultipliers } }, gearSetsVersion: 2,
     progression: { ...DEFAULT_PROGRESSION_RULES, classes: createDefaultClasses() },
   };
 }

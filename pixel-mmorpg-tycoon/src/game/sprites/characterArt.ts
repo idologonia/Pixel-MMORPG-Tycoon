@@ -303,3 +303,41 @@ export function gearedLook(base: HumanoidLook, tier: number, helm: boolean): Hum
 
 /** Atlas suffix for a gear combo ('' = class default). */
 export const gearCode = (tier: number, helm: boolean) => (tier || helm ? `:g${tier}${helm ? 'h' : ''}` : '');
+
+// ------------------------------------------------------------------ material gear (set items)
+/** Palette per armour material (matches set-item icon suffixes). */
+export const MATERIAL_LOOKS: Record<string, Partial<HumanoidLook>> = {
+  leather: { b: '#8a5a34', B: '#5e3b20', l: '#6b4a2c', f: '#3a2414' },
+  cloth: { b: '#c9c0a8', B: '#8a7f66', l: '#6f6656', f: '#3a3428' },
+  bronze: { b: '#b8783a', B: '#7a4a22', l: '#8a5a2c', f: '#4a2e14', a: '#e0a060' },
+  iron: { b: '#8d97a3', B: '#5f6873', l: '#6b737d', f: '#3a3f46', a: '#d8dde2' },
+  steel: { b: '#c4ccd4', B: '#7e8a96', l: '#9aa4ae', f: '#4a5058', a: '#eef2f6' },
+  verdant: { b: '#3f9a4a', B: '#2a6a30', l: '#3a5a2a', f: '#22341a', a: '#a8e070' },
+  arcane: { b: '#7a4ad2', B: '#4a2a8a', l: '#3a2a6a', f: '#1e1438', a: '#c89aff' },
+  frost: { b: '#a8dcf0', B: '#5a9ac0', l: '#7ab0d0', f: '#3a5a7a', a: '#ffffff' },
+  crimson: { b: '#b8242e', B: '#6a1218', l: '#5a1a1e', f: '#2a0a0e', a: '#f2c14e' },
+  obsidian: { b: '#34303e', B: '#1a1822', l: '#26222e', f: '#0e0c14', a: '#9a5ad2' },
+  mythril: { b: '#8ae0d8', B: '#3aa0a0', l: '#5ab8b4', f: '#2a5a5a', a: '#e8fffc' },
+  gold: { b: '#f2c14e', B: '#b8862a', l: '#d9a92e', f: '#7a5418', a: '#fff2b0' },
+};
+
+export interface GearVisual { mat: string; helm: string; cape: string; shield: string }
+
+/** Draw a class wearing material gear: cape behind, armour colours, coloured helmet, shield in front. */
+export function drawGearedPose(a: ArtCanvas, base: HumanoidLook, g: GearVisual, pose: PlayerPose) {
+  const look: HumanoidLook = { ...base, ...(MATERIAL_LOOKS[g.mat] ?? {}) };
+  if (g.helm) look.accessory = 'helmet';
+  const dy = pose === 'sit' ? 3 : 0;
+  const capeC = g.cape ? (MATERIAL_LOOKS[g.cape]?.B ?? '#7a2a2a') : '';
+  if (capeC) { a.rect(3, 7 + dy, 10, 7 - (pose === 'sit' ? 2 : 0), capeC); a.vline(2, 8 + dy, 13 + dy - (pose === 'sit' ? 2 : 0), '#1a1020'); a.vline(13, 8 + dy, 13 + dy - (pose === 'sit' ? 2 : 0), '#1a1020'); }
+  drawPlayerPose(a, look, pose);
+  if (g.helm) {
+    const hc = MATERIAL_LOOKS[g.helm];
+    if (hc?.b) { a.hline(6, 9, 1 + dy, hc.b); a.px(5, 2 + dy, hc.B ?? hc.b); a.px(10, 2 + dy, hc.B ?? hc.b); }
+  }
+  if (g.shield) {
+    const sc = MATERIAL_LOOKS[g.shield] ?? MATERIAL_LOOKS.iron;
+    a.rect(2, 8 + dy, 3, 4, sc.b!); a.vline(1, 8 + dy, 11 + dy, '#1a1020'); a.vline(5, 8 + dy, 11 + dy, '#1a1020');
+    a.px(3, 9 + dy, sc.a ?? '#ffffff'); a.px(3, 12 + dy, sc.B!);
+  }
+}
