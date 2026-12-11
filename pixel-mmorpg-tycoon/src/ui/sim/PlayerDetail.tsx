@@ -1,5 +1,5 @@
 import { accusations, cheatLabel } from '@/data/community';
-import { FACTORS, getBehavior } from '@/data/playerTypes';
+import { FACTORS, profileNames } from '@/data/playerTypes';
 import { EQUIP_SLOTS } from '@/data/rpgDefaults';
 import { t } from '@/i18n';
 import type { FactorKey, PlayerState } from '@/models/sim';
@@ -35,7 +35,7 @@ export function PlayerDetail({ session, player, compact = false }: { session: Ga
         <SpritePreview frame={`pl:${player.classKey}:0`} box={40} />
         <div className="grow">
           <div className="inspect-title">{player.name}</div>
-          <div className="hint">{t(pm.classDef(player).name)} · {t('Lv')} {player.level} · {t(getBehavior(player.behavior).name)}</div>
+          <div className="hint">{t(pm.classDef(player).name)} · {t('Lv')} {player.level} · {profileNames(player).map((n) => t(n)).join(' + ')}</div>
           <div className="hint">{player.online ? (actor?.state === 'dead' ? t('dead') : act ? t(ACTIVITY_LABEL[act.kind]) : t('Idle')) : t('Offline')}</div>
           {player.titles?.map((ti) => { const [name, season] = ti.split(' · '); return <div key={ti} className="good-text">★ {t(name)} · {season}</div>; })}
           {player.streamer && <div><span className="badge live">LIVE</span> <span className="hint">{t('{n} viewers', { n: player.streamer.viewers.toLocaleString() })}</span></div>}

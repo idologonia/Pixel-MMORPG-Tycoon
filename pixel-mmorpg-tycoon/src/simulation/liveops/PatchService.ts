@@ -1,5 +1,5 @@
 import { EventBus } from '@/core/EventBus';
-import { getBehavior } from '@/data/playerTypes';
+import { playerWeights } from '@/data/playerTypes';
 import { t } from '@/i18n';
 import type { ClassKey } from '@/models/rpg';
 import type { PatchNote, PatchRecord } from '@/models/sim';
@@ -144,7 +144,7 @@ export class PatchService {
       notes.push({ key: '{cls}: damage reduced by 12%.', params: { cls: name } });
       for (const p of players) {
         if (p.classKey === draft.nerf) this.pm.feel(p, 'nerf', 1);
-        else if (p.online && getBehavior(p.behavior).weights.pvp > 0.5) this.pm.feel(p, 'patch', 0.5);
+        else if (p.online && playerWeights(p).pvp > 0.5) this.pm.feel(p, 'patch', 0.5);
       }
     }
     if (draft.levelCap) {
@@ -155,7 +155,7 @@ export class PatchService {
       this.world.sim.popularity = Math.min(100, this.world.sim.popularity + 2);
       for (const p of players) {
         if (p.level >= old) { this.pm.feel(p, 'patch', 3); if (!p.online) p.returnAt = Math.min(p.returnAt, now + 60); }
-        else if (p.online && getBehavior(p.behavior).weights.fight > 1) this.pm.feel(p, 'patch', 1);
+        else if (p.online && playerWeights(p).fight > 1) this.pm.feel(p, 'patch', 1);
       }
     }
     if (draft.xp !== 0) {

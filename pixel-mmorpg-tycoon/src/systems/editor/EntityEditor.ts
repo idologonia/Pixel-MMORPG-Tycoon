@@ -16,6 +16,7 @@ import { getBossPreset, LAIR_SIZE } from '@/data/bossTypes';
 import { defaultInterior } from '@/data/furniture';
 import { EntityCommand, type History } from './History';
 import { autoRewards } from '@/systems/rpg/questRewards';
+import { createSetItems } from '@/data/gearSets';
 import type { TileRect } from './shapes';
 
 type Item<C extends EntityCollection> = WorldEntities[C][number];
@@ -355,6 +356,15 @@ export class EntityEditor {
     const item: ItemDef = { id: createId('item'), name: tr('New item'), description: '', category, icon, rarity: 'common', value: 10, levelReq: 1, stats: {}, stackSize: ['weapon', 'armor', 'accessory'].includes(category) ? 1 : 20, slot };
     this.commit(tr('Add item'), [this.rt.entities.add('items', item)]);
     return item;
+  }
+
+  /** Add the ready-made gear sets that this world does not have yet (one undo step). Returns pieces added. */
+  addGearSets(): number {
+    const have = new Set(this.rt.entities.list('items').map((i) => i.key).filter(Boolean));
+    const missing = createSetItems().filter((i) => !have.has(i.key));
+    if (!missing.length) return 0;
+    this.commit(tr('Add gear sets'), missing.map((i) => this.rt.entities.add('items', i)));
+    return missing.length;
   }
 
   duplicateItem(id: EntityId): ItemDef | null {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { accusations, ANTI_CHEAT, cheatLabel } from '@/data/community';
-import { FACTORS, getBehavior } from '@/data/playerTypes';
+import { FACTORS, profileNames } from '@/data/playerTypes';
 import { t } from '@/i18n';
 import type { PlayerState, Review } from '@/models/sim';
 import type { GameSession } from '@/session/GameSession';
@@ -161,7 +161,7 @@ export function CommunityTab({ session }: { session: GameSession }) {
                   return (
                     <tr key={p.id}>
                       <td><SpritePreview frame={`pl:${p.classKey}:0`} box={16} /></td>
-                      <td><button className="link" onClick={() => setFocus(p.id)} title={t(getBehavior(p.behavior).name)}>{p.name}</button> <span className="hint">{t('Lv')} {p.level}</span></td>
+                      <td><button className="link" onClick={() => setFocus(p.id)} title={profileNames(p).map((n) => t(n)).join(' + ')}>{p.name}</button> <span className="hint">{t('Lv')} {p.level}</span></td>
                       <td>{p.reports}</td>
                       <td className="hint">{accusations(p).slice(0, 2).map((x) => `${t(cheatLabel(x.kind))} ×${x.n}`).join(', ') || '—'}</td>
                       <td><div className="bar"><div className="bar-fill" style={{ width: `${s}%`, background: s > 60 ? '#e2574c' : s > 30 ? '#f2c14e' : '#6cc551' }} /></div></td>

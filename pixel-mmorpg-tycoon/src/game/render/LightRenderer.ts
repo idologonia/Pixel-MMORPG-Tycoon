@@ -1,3 +1,4 @@
+import { LIGHT_FURNITURE } from '@/data/furniture';
 import Phaser from 'phaser';
 import { getObjectDef } from '@/data/objects';
 import { TILE_SIZE } from '@/data/terrain';
@@ -15,9 +16,12 @@ const SOURCES: Record<string, { r: number; color: number; flicker: number; dy?: 
   lamp: { r: 2.6, color: 0xffd27a, flicker: 0.05, dy: -0.8 },
   portal: { r: 2.2, color: 0xb56cff, flicker: 0.1 },
   dungeon_entrance: { r: 1.6, color: 0xff6a3a, flicker: 0.15 },
+  lantern: { r: 2.4, color: 0xffd27a, flicker: 0.08, dy: -0.6 },
+  brazier: { r: 3, color: 0xff7a2a, flicker: 0.25 },
+  fountain: { r: 1.2, color: 0x7fd7ff, flicker: 0.05 },
 };
 /** Buildings with lit windows at night. */
-const WINDOWS = new Set(['house_small', 'house_large', 'shop', 'smithy', 'tavern', 'temple', 'bank', 'hut', 'tower']);
+const WINDOWS = new Set(['house_small', 'house_large', 'shop', 'smithy', 'tavern', 'temple', 'bank', 'hut', 'tower', 'hotel', 'mage_tower']);
 
 /**
  * Warm light at night: glows around fires, torches, lamps and portals, and lit
@@ -44,9 +48,11 @@ export class LightRenderer {
         // A couple of windows per building; some houses are dark (people asleep).
         let h = 0;
         for (let i = 0; i < o.id.length; i++) h = (h * 31 + o.id.charCodeAt(i)) | 0;
-        if (Math.abs(h) % 5 === 0 && o.kind.startsWith('house')) continue;
+        // Candles, chandeliers and fires inside keep the windows lit (and brighter).
+        const lit = o.interior?.furniture.some((f) => LIGHT_FURNITURE.has(f.kind)) ?? false;
+        if (!lit && Math.abs(h) % 5 === 0 && o.kind.startsWith('house')) continue;
         const wy = o.y + d.h * 0.45;
-        for (const fx of d.w >= 3 ? [0.25, 0.75] : [0.3, 0.7]) this.lights.push({ x: o.x + d.w * fx, y: wy, r: 0.9, color: 0xffc860, flicker: 0.03, window: true });
+        for (const fx of d.w >= 3 ? [0.25, 0.75] : [0.3, 0.7]) this.lights.push({ x: o.x + d.w * fx, y: wy, r: lit ? 1.5 : 0.9, color: 0xffc860, flicker: 0.03, window: true });
       }
     }
   }

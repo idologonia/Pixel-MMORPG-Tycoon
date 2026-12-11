@@ -24,9 +24,12 @@ export interface MapObject {
   dungeon?: { level: number; name?: string };
 }
 
-export type FurnitureKind = 'spawn' | 'bed' | 'table' | 'chair' | 'counter' | 'barrel' | 'fireplace' | 'rug' | 'plant' | 'shelf';
+export type FurnitureKind = 'spawn' | 'bed' | 'table' | 'chair' | 'counter' | 'barrel' | 'fireplace' | 'rug' | 'plant' | 'shelf'
+  | 'stool' | 'bench_in' | 'wardrobe' | 'bookshelf' | 'chest' | 'candle' | 'chandelier' | 'painting' | 'weapon_rack' | 'armor_stand'
+  | 'dishes' | 'workbench' | 'anvil' | 'forge' | 'bar' | 'keg' | 'alchemy' | 'crystal' | 'curtain' | 'display' | 'altar' | 'vase' | 'desk';
+export type InteriorSize = 'small' | 'medium' | 'large';
 export interface Furniture { kind: FurnitureKind; x: number; y: number; /** Beds: the player renting this room. */ ownerId?: EntityId }
-export interface Interior { furniture: Furniture[] }
+export interface Interior { furniture: Furniture[]; /** Room size (default medium). */ size?: InteriorSize }
 
 export interface Region {
   id: EntityId;
@@ -59,7 +62,7 @@ export interface NpcDef {
   inventory: ItemStack[];
   /** Coins the NPC carries (used for trading). */
   gold: number;
-  shop: { enabled: boolean; items: ShopEntry[] };
+  shop: { enabled: boolean; items: ShopEntry[]; /** Sells complete gear sets (blacksmiths always do). */ sellsSets?: boolean };
   /** Working hours, 0–24. Outside them the NPC goes home and rests. */
   workStart: number;
   workEnd: number;

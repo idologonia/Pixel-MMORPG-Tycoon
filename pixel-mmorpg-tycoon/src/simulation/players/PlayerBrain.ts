@@ -1,10 +1,14 @@
 import { serviceBuilding } from '@/data/buildings';
 import type { EntityId } from '@/core/ids';
-import { getBehavior } from '@/data/playerTypes';
+import { playerProfile, playerWeights, type SpotKind } from '@/data/playerTypes';
+import { Hotspots } from './Hotspots';
+import { sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
+import { parseSet } from '@/data/gearSets';
+import type { ItemDef } from '@/models/rpg';
 import { TerrainId } from '@/data/terrain';
 import { GATHER_SOURCES } from '@/data/rpgDefaults';
 import { getRegionType, type PvpRule } from '@/data/regionTypes';
-import { doorTile } from '@/data/furniture';
+import { doorTile, SOCIAL_FURNITURE } from '@/data/furniture';
 import type { PlayerState } from '@/models/sim';
 import { unlockedSkills } from '@/systems/rpg/progression';
 import { totalUnits } from '@/systems/rpg/inventory';
@@ -21,7 +25,7 @@ export type Activity =
   | { kind: 'hunt'; areaId: EntityId; templateId?: EntityId; spot?: { x: number; y: number } }
   | { kind: 'gather'; itemId: EntityId; kinds: string[]; objectId?: EntityId; timer: number; done: number }
   | { kind: 'npc'; npcId: EntityId; purpose: 'accept' | 'turnin' | 'talk' | 'deliver' | 'bank' | 'train'; questId?: EntityId }
-  | { kind: 'trade'; merchantId: EntityId; buyItemId?: EntityId }
+  | { kind: 'trade'; merchantId: EntityId; buyItemId?: EntityId; buySet?: string }
   | { kind: 'explore'; regionId: EntityId; x: number; y: number }
   | { kind: 'rest'; x: number; y: number }
   | { kind: 'social'; x: number; y: number; ticks: number }
@@ -34,7 +38,7 @@ export type Activity =
   | { kind: 'dungeon'; runId: EntityId; x: number; y: number };
 
 /** Little things players do between quests. */
-export type LeisureAction = 'fish' | 'campfire' | 'dance' | 'sightsee' | 'afk';
+export type LeisureAction = 'fish' | 'campfire' | 'dance' | 'sightsee' | 'afk' | SpotKind;
 
 /** Activity labels for the UI (English source strings). */
 export const ACTIVITY_LABEL: Record<Activity['kind'], string> = {
@@ -46,13 +50,96 @@ export const ACTIVITY_LABEL: Record<Activity['kind'], string> = {
  * Utility AI: scores every possible activity from the player's needs and
  * personality, then picks the best one (with a little randomness and inertia).
  */
+const RARITY_RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
+
 export class PlayerBrain {
   /** World events (festival / faction war attraction). */
   events: EventService | null = null;
   /** Clans & raids (raid members drop everything to go raiding). */
   clans: ClanService | null = null;
 
-  constructor(private world: WorldRuntime, private actors: ActorManager, private pm: PlayerManager, private econ: EconomyService) {}
+  /** Gathering places (markets, forge, PvP gates…). */
+  readonly hotspots: Hotspots;
+  /** Players who just fought other players (tick of the fight), to talk about it afterwards. */
+  readonly recentPvp = new Map<string, number>();
+
+  constructor(private world: WorldRuntime, private actors: ActorManager, private pm: PlayerManager, private econ: EconomyService) {
+    this.hotspots = new Hotspots(world);
+  }
+
+  /** Best gathering place for this player right now (profile, distance, crowd, time of day). */
+  pickSpot(p: PlayerState, a: Actor): { kind: SpotKind; x: number; y: number; score: number } | null {
+    const prefs = playerProfile(p).spots;
+    const hour = Math.floor(this.world.clock.totalMinutes / 60) % 24;
+    const evening = hour >= 19 || hour < 6;
+    const justFought = (this.recentPvp.get(p.id) ?? -1e9) > this.actors.tick - 900;
+    const caster = p.classKey === 'mage', melee = p.classKey === 'warrior' || p.classKey === 'paladin';
+    let best: { kind: SpotKind; x: number; y: number; score: number } | null = null;
+    for (const [kind, pref0] of Object.entries(prefs) as [SpotKind, number][]) {
+      let pref = pref0;
+      if (kind === 'tavern' && evening) pref += 0.5;
+      if (kind === 'library' && caster) pref += 0.3;
+      if (kind === 'forge' && melee) pref += 0.2;
+      if (kind === 'gate' && p.level < 5) pref *= 0.3;
+      if (justFought && (kind === 'tavern' || kind === 'plaza' || kind === 'pvpgate')) pref += 0.4;
+      const spots = this.hotspots.list(kind);
+      // Look at a handful of candidates, nearest first wins ties.
+      for (let i = 0; i < Math.min(6, spots.length); i++) {
+        const s = spots[spots.length <= 6 ? i : Math.floor(this.rand() * spots.length)];
+        const d = Math.hypot(s.x - a.x, s.y - a.y);
+        if (d > 160 || this.world.levelGate(s.x, s.y) > p.level + 1) continue;
+        // Popular places attract more people (up to a point).
+        const crowd = this.actors.spatial.query(s.x, s.y, 5).reduce((n, o) => n + (o.kind === 'player' ? 1 : 0), 0);
+        const score = pref * (0.55 + 0.45 / (1 + d / 50)) + Math.min(0.25, crowd * 0.04 * (1 + (prefs.plaza ?? 0) * 0.5));
+        if (!best || score > best.score) best = { kind, x: s.x, y: s.y, score };
+      }
+    }
+    return best;
+  }
+
+  /** Hang out at a gathering place for a while. */
+  hangout(p: PlayerState, spot: { kind: SpotKind; x: number; y: number }): Activity | null {
+    const s = this.actors.randomWalkableNear(spot.x + 0.5, spot.y + 0.5, spot.kind === 'pvpgate' ? 2.5 : 2);
+    if (!s) return null;
+    const drive = p.drive ?? 1;
+    let dur = (180 + this.rand() * 320) * (1.5 - drive * 0.5);
+    if (spot.kind === 'market' && (p.behavior === 'collector' || p.behavior === 'trader')) dur *= 1.7;
+    if (spot.kind === 'pvpgate') dur = Math.min(dur, 220);
+    return { kind: 'leisure', action: spot.kind, x: s.x, y: s.y, ticks: 0, duration: Math.round(dur) };
+  }
+
+  private setsCache: { rev: number; sets: Map<string, ItemDef[]> } | null = null;
+
+  /** A complete gear set worth buying in one go (players who don't want to hunt for each piece). */
+  setTarget(p: PlayerState, a: Actor): { merchantId: EntityId; set: string } | null {
+    const rev = this.world.entities.colVersion.items;
+    if (!this.setsCache || this.setsCache.rev !== rev) this.setsCache = { rev, sets: worldSets(this.world.entities.list('items')) };
+    if (!this.setsCache.sets.size) return null;
+    let pick: { set: string; gain: number } | null = null;
+    for (const [set, pieces] of this.setsCache.sets) {
+      const info = parseSet(set);
+      if (!info || !info.theme.classes.includes(p.classKey) || info.tier.level > p.level) continue;
+      if (pieces.every((it) => p.equipment[it.slot] === it.id)) continue;
+      const price = setPrice(pieces, this.world.rpg.economy);
+      if (price > p.gold * 0.85) continue;
+      let gain = 0;
+      for (const it of pieces) {
+        const cur = p.equipment[it.slot] ? this.world.entities.get('items', p.equipment[it.slot]!) : undefined;
+        gain += this.pm.itemScore(it) - (cur ? this.pm.itemScore(cur) : 0);
+      }
+      if (gain > 6 && (!pick || gain > pick.gain)) pick = { set, gain };
+    }
+    if (!pick) return null;
+    let merchantId: EntityId | null = null, bd = Infinity;
+    for (const m of this.econ.merchants()) {
+      if (!sellsSets(m)) continue;
+      const act = this.actors.actors.get(m.id);
+      if (!act || act.state === 'dead') continue;
+      const d = Math.hypot(act.x - a.x, act.y - a.y);
+      if (d < bd) { bd = d; merchantId = m.id; }
+    }
+    return merchantId ? { merchantId, set: pick.set } : null;
+  }
 
   private rand() {
     return this.actors.rand();
@@ -84,7 +171,7 @@ export class PlayerBrain {
     // Safe means safe: even griefers can't attack in towns and safe zones.
     if (rule === 'none') return false;
     if (p.cheat === 'griefer') return true;
-    return rule === 'open' || (rule === 'flagged' && getBehavior(p.behavior).weights.pvp > 0);
+    return rule === 'open' || (rule === 'flagged' && playerWeights(p).pvp > 0);
   }
 
   isSafe(x: number, y: number): boolean {
@@ -172,7 +259,7 @@ export class PlayerBrain {
   private innDoor(a: Actor, purpose: 'rest' | 'social' = 'rest'): { x: number; y: number } | null {
     let best: { x: number; y: number } | null = null;
     let bd = 60;
-    const want = purpose === 'rest' ? ['bed'] : ['table', 'chair', 'fireplace'];
+    const want = purpose === 'rest' ? ['bed'] : SOCIAL_FURNITURE;
     for (const o of this.world.entities.list('objects')) {
       if (!o.interior?.furniture.some((f) => want.includes(f.kind))) continue;
       const d = doorTile(o);
@@ -208,6 +295,7 @@ export class PlayerBrain {
   /** Something worth buying: potions or a gear upgrade the player can afford. */
   shoppingTarget(p: PlayerState): { merchantId: EntityId; itemId: EntityId } | null {
     const eco = this.world.rpg.economy;
+    const collector = p.behavior === 'collector' || p.behavior2 === 'collector';
     let best: { merchantId: EntityId; itemId: EntityId; gain: number } | null = null;
     for (const m of this.econ.merchants()) {
       if (this.actors.actors.get(m.id)?.state === 'dead') continue;
@@ -221,6 +309,9 @@ export class PlayerBrain {
         if (it.slot !== 'none' && it.levelReq <= p.level) {
           const cur = p.equipment[it.slot] ? this.world.entities.get('items', p.equipment[it.slot]!) : undefined;
           gain = this.pm.itemScore(it) - (cur ? this.pm.itemScore(cur) : 0);
+          // Collectors want every rare piece they don't own yet.
+          const rank = RARITY_RANK[it.rarity];
+          if (collector && rank >= 2 && !p.inventory.some((x) => x.itemId === it.id) && !Object.values(p.equipment).includes(it.id)) gain = Math.max(gain, rank * 1.5);
         } else if (it.category === 'potion' && (it.stats.heal ?? 0) > 0 && this.healingCount(p) < 2) gain = 3;
         else if (it.category === 'potion' && (it.stats.restoreMana ?? 0) > 0 && (p.classKey === 'mage' || p.classKey === 'paladin') && this.manaCount(p) < 2) gain = 2.5;
         if (gain > 0 && (!best || gain > best.gain)) best = { merchantId: m.id, itemId: it.id, gain };
@@ -242,7 +333,7 @@ export class PlayerBrain {
 
   /** Choose the next activity. */
   plan(p: PlayerState, a: Actor, current: Activity | null): Activity {
-    const w = getBehavior(p.behavior).weights;
+    const w = playerWeights(p);
     const hpPct = a.hp / Math.max(1, a.maxHp);
     const options: [number, () => Activity | null][] = [];
     const add = (kind: Activity['kind'], score: number, make: () => Activity | null) =>
@@ -287,6 +378,21 @@ export class PlayerBrain {
     const shopItem = shop && this.world.entities.get('items', shop.itemId);
     const emptySlot = !!shopItem && shopItem.slot !== 'none' && !p.equipment[shopItem.slot];
     if (shop) add('trade', emptySlot ? 0.8 : 0.5, () => ({ kind: 'trade', merchantId: shop.merchantId, buyItemId: shop.itemId }));
+
+    // Ready-made sets: casual, social and collector types like the one-click option most.
+    if (p.gold > 100) {
+      const st = this.setTarget(p, a);
+      if (st) add('trade', 0.45 + 0.35 * Math.max(w.social, w.trade) / 1.5, () => ({ kind: 'trade', merchantId: st.merchantId, buySet: st.set }));
+    }
+
+    // Gathering places: markets, the forge, notice boards, PvP gates, squares, taverns…
+    if (p.cheat !== 'bot') {
+      const spot = this.pickSpot(p, a);
+      // In town people drift to its popular places instead of wandering about.
+      const inTown = this.isSafe(Math.floor(a.x), Math.floor(a.y)) ? 0.25 : 0;
+      // Capped so real errands (quests, trainers, a full bag) still come first.
+      if (spot) add('leisure', Math.min(0.62, 0.12 + inTown + 0.38 * spot.score * (1.3 - (p.drive ?? 1) * 0.3)), () => this.hangout(p, spot));
+    }
 
     const areas = this.huntingAreas(p);
     const eventAreas = new Set(this.world.entities.list('spawnAreas').filter((s) => s.eventId).map((s) => s.id));

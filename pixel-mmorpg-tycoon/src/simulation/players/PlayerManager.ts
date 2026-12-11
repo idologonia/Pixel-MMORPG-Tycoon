@@ -140,11 +140,19 @@ export class PlayerManager {
     for (const s of [...p.inventory]) {
       const it = this.world.entities.get('items', s.itemId);
       if (!it || it.slot === 'none' || it.levelReq > p.level) continue;
+      const get = (id?: string) => (id ? this.world.entities.get('items', id) : undefined);
       const curId = p.equipment[it.slot];
-      const cur = curId ? this.world.entities.get('items', curId) : undefined;
-      if (cur && this.itemScore(cur) >= this.itemScore(it)) continue;
+      const cur = get(curId);
+      const main = get(p.equipment.mainhand), off = get(p.equipment.offhand);
+      // Two-handed weapons and off-hand items exclude each other: compare the pair.
+      if (it.slot === 'offhand' && main?.twoHanded) continue;
+      let worn = cur ? this.itemScore(cur) : 0;
+      if (it.slot === 'mainhand' && it.twoHanded && off) worn += this.itemScore(off);
+      if (worn >= this.itemScore(it) && (cur || worn > 0)) continue;
       p.inventory = removeItem(p.inventory, it.id, 1).inv;
-      if (cur) p.inventory = addItem(p.inventory, cur.id, 1, (id) => this.world.entities.get('items', id), BAG_SLOTS).inv;
+      const back = (x?: ItemDef) => { if (x) p.inventory = addItem(p.inventory, x.id, 1, (id) => this.world.entities.get('items', id), BAG_SLOTS).inv; };
+      back(cur);
+      if (it.slot === 'mainhand' && it.twoHanded && off) { back(off); delete p.equipment.offhand; }
       p.equipment[it.slot as EquipSlot] = it.id;
       changed = true;
     }
@@ -305,9 +313,13 @@ export class PlayerManager {
   createPlayer(): PlayerState {
     const behavior = pick<PlayerBehavior>(BEHAVIORS.map((b) => [b.key, b.share]), this.rand());
     const classKey = pick(CLASS_SHARES, this.rand());
+    // Most players mix two interests (PvP + trading, adventuring + collecting…).
+    let behavior2: PlayerBehavior | undefined;
+    if (this.rand() < 0.65) { const b2 = pick<PlayerBehavior>(BEHAVIORS.map((b) => [b.key, b.share]), this.rand()); if (b2 !== behavior) behavior2 = b2; }
+    const drive = Math.round((behavior === 'casual' ? 0.6 + this.rand() * 0.4 : behavior === 'grinder' || behavior === 'pvp' ? 0.9 + this.rand() * 0.5 : 0.7 + this.rand() * 0.6) * 100) / 100;
     const now = this.world.clock.totalMinutes;
     const p: PlayerState = {
-      id: createId('pl'), name: this.uniqueName(), classKey, behavior, level: 1, trainedLevel: 1, xp: 0, gold: STARTING_PLAYER_GOLD, hp: 0, mana: 0,
+      id: createId('pl'), name: this.uniqueName(), classKey, behavior, ...(behavior2 ? { behavior2 } : {}), drive, level: 1, trainedLevel: 1, xp: 0, gold: STARTING_PLAYER_GOLD, hp: 0, mana: 0,
       inventory: [], equipment: {}, quests: [], completedQuests: [], satisfaction: 60, factors: {}, visitedRegions: [],
       online: false, returnAt: 0, sessionLeft: 0, playMinutes: 0, joinedAt: now, x: 0, y: 0,
       stats: { kills: 0, deaths: 0, questsDone: 0, goldEarned: 0, pvpKills: 0 },

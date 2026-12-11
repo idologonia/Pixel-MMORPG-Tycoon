@@ -10,6 +10,7 @@ import type { WorldRuntime } from '../WorldRuntime';
 import type { ActorManager } from '../actors/ActorManager';
 import type { Actor } from '../actors/Actor';
 import { EventBus } from '@/core/EventBus';
+import { sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
 
 export type TradeKind = 'sale' | 'purchase' | 'restock' | 'loot' | 'harvest';
 
@@ -164,6 +165,35 @@ export class EconomyService {
     this.record({ at: this.world.clock.totalMinutes, kind: 'purchase', actorId: buyer.id, merchantId, itemId, qty: bought, total: paid, tax: paidTax });
     return bought;
   }
+
+  /**
+   * Buy a complete gear set from a blacksmith (made to order: no stock).
+   * All pieces go into the bag at once, or nothing is bought. Returns the price paid.
+   */
+  buySet(buyerRef: EntityId | Trader, merchantId: EntityId, set: string): number {
+    const buyer = this.resolve(buyerRef);
+    const merchant = this.world.entities.get('npcs', merchantId);
+    const pieces = worldSets(this.world.entities.list('items')).get(set);
+    if (!buyer || !merchant || !sellsSets(merchant) || !pieces?.length) return 0;
+    const price = setPrice(pieces, this.eco);
+    if (buyer.getGold() < price) return 0;
+    let inv = buyer.getInventory();
+    for (const it of pieces) {
+      const r = addItem(inv, it.id, 1, this.lookup, this.bagLimit);
+      if (r.leftover) return 0;
+      inv = r.inv;
+    }
+    const tax = taxOn(price, this.eco);
+    buyer.set(inv, buyer.getGold() - price);
+    this.world.entities.update('npcs', merchantId, { gold: merchant.gold + price - tax });
+    this.payTax(tax);
+    const each = Math.floor(price / pieces.length);
+    for (const it of pieces) this.record({ at: this.world.clock.totalMinutes, kind: 'purchase', actorId: buyer.id, merchantId, itemId: it.id, qty: 1, total: each, tax: Math.floor(tax / pieces.length) });
+    return price;
+  }
+
+  /** Bag size used when buying sets (players' bags are limited). */
+  bagLimit = 24;
 
   /** Merchants refill shelves from outside suppliers (money leaves the world). */
   restock(minutes: number): void {

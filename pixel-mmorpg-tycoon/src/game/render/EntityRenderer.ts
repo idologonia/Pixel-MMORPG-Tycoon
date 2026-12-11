@@ -38,6 +38,9 @@ interface FloatText { text: Phaser.GameObjects.Text; life: number; vy: number }
  * Draws map objects, live actors and editor overlays (regions, spawn areas, selection).
  * Uses pooled game objects; nothing is created per frame in steady state.
  */
+const NATURAL = new Set(['trees', 'bushes', 'rocks']);
+const NATURE_TINTS = [0xffffff, 0xffffff, 0xf2fff0, 0xfff6ea, 0xeef4ff, 0xf8ffe8];
+
 export class EntityRenderer {
   private objectSprites = new Map<string, Phaser.GameObjects.Image>();
   private objectsDirty = true;
@@ -175,7 +178,16 @@ export class EntityRenderer {
         if (o.kind === 'portal') this.scene.tweens.add({ targets: img, alpha: 0.65, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         this.objectSprites.set(o.id, img);
       }
-      img.setFrame(`obj:${o.kind}`);
+      // Variety: several looks per object, and natural things get a random flip and a soft tint.
+      let hsh = 0;
+      for (let i = 0; i < o.id.length; i++) hsh = (hsh * 31 + o.id.charCodeAt(i)) | 0;
+      hsh = Math.abs(hsh);
+      const v = def.variants ? hsh % def.variants : 0;
+      img.setFrame(v ? `obj:${o.kind}#${v}` : `obj:${o.kind}`);
+      if (NATURAL.has(def.category) || o.kind === 'flowers' || o.kind === 'mushrooms') {
+        img.setFlipX(def.w === 1 && (hsh >> 3) % 2 === 1);
+        img.setTint(NATURE_TINTS[(hsh >> 5) % NATURE_TINTS.length]);
+      }
       const bottom = (o.y + def.h) * S;
       img.setPosition(o.x * S, bottom);
       img.setDepth(def.flat ? DEPTH.FLAT_OBJECTS : entityDepth(bottom - 2));

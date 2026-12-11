@@ -2,7 +2,7 @@ import type { EntityId } from '@/core/ids';
 
 export type ItemCategory = 'weapon' | 'armor' | 'potion' | 'resource' | 'material' | 'food' | 'accessory' | 'quest' | 'misc';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
-export type EquipSlot = 'none' | 'mainhand' | 'head' | 'chest' | 'feet' | 'ring' | 'amulet';
+export type EquipSlot = 'none' | 'mainhand' | 'offhand' | 'head' | 'chest' | 'hands' | 'legs' | 'feet' | 'waist' | 'back' | 'ring' | 'amulet';
 export type Attribute = 'str' | 'agi' | 'int' | 'vit';
 
 export interface ItemStats {
@@ -35,6 +35,10 @@ export interface ItemDef {
   stats: ItemStats;
   stackSize: number;
   slot: EquipSlot;
+  /** Two-handed weapons leave no room for an off-hand item. */
+  twoHanded?: boolean;
+  /** Ready-made gear set this piece belongs to (`<theme>_<tier>`). */
+  set?: string;
 }
 
 export interface ItemStack { itemId: EntityId; qty: number }

@@ -2,6 +2,8 @@ import { addReport, guessCheat } from '@/data/community';
 import { serviceBuilding, temples, TEMPLE_HEAL } from '@/data/buildings';
 import type { EntityId } from '@/core/ids';
 import { getObjectDef } from '@/data/objects';
+import { getRegionType } from '@/data/regionTypes';
+import { playerWeights } from '@/data/playerTypes';
 import type { PlayerState } from '@/models/sim';
 import type { ItemStack } from '@/models/rpg';
 import { removeItem } from '@/systems/rpg/inventory';
@@ -470,6 +472,47 @@ export class PlayerSystem implements SimulationSystem {
     return best;
   }
 
+  /** A PvP player at the gate calls nearby like-minded players to join them. */
+  private rallyPvp(p: PlayerState, a: Actor): void {
+    if (playerWeights(p).pvp <= 0.5) return;
+    let joined = 0;
+    for (const o of this.mgr.spatial.query(a.x, a.y, 12)) {
+      if (joined >= 3 || o.kind !== 'player' || o.id === a.id || !isAlive(o)) continue;
+      const q = this.pm.get(o.defId);
+      const om = this.minds.get(o.id);
+      if (!q || !om || q.cheat === 'bot') continue;
+      const w = playerWeights(q);
+      if (w.pvp <= 0 && w.fight < 1) continue;
+      // Only players who are idling around join (nobody drops a quest for it).
+      if (om.act && !['leisure', 'social', 'idle'].includes(om.act.kind)) continue;
+      om.act = { kind: 'follow', leaderId: a.id, ticks: 0 };
+      om.nextPlan = this.mgr.tick + 500;
+      o.path = null;
+      joined++;
+      this.leisureEvent?.(q, 'pvpJoin');
+    }
+  }
+
+  /** A walkable tile inside the nearest open-PvP area. */
+  private pvpEntry(a: Actor): Activity | null {
+    const w = this.world();
+    let best: { x: number; y: number; id: string } | null = null, bd = 120;
+    for (const r of w.entities.list('regions')) {
+      if (getRegionType(r.type).pvp !== 'open') continue;
+      const d = Math.hypot(r.x + r.w / 2 - a.x, r.y + r.h / 2 - a.y);
+      if (d < bd) { const s = this.mgr.randomTileInArea({ ...r, templateId: '', maxCount: 0 }); if (s) { bd = d; best = { ...s, id: r.id }; } }
+    }
+    if (!best) {
+      const tiles = w.zoneTiles(4);
+      for (let i = 0; i < Math.min(40, tiles.length); i++) {
+        const t = tiles[Math.floor(this.mgr.rand() * tiles.length)];
+        const d = Math.hypot(t.x - a.x, t.y - a.y);
+        if (d < bd && w.nav.isWalkable(t.x, t.y)) { bd = d; best = { x: t.x, y: t.y, id: '' }; }
+      }
+    }
+    return best ? { kind: 'explore', regionId: best.id, x: best.x, y: best.y } : null;
+  }
+
   /** Walk to the portal, then step through to the linked one. */
   private usePortal(a: Actor, m: Mind, speed: number): void {
     const s = this.world().entities;
@@ -624,6 +667,7 @@ export class PlayerSystem implements SimulationSystem {
           if (this.auction?.isDropOnly(s.itemId)) continue; // rare loot goes to the auction house
           if (this.econ.sellToMerchant(trader, act.merchantId, s.itemId, s.qty) > 0) traded = true;
         }
+        if (act.buySet && this.econ.buySet(trader, act.merchantId, act.buySet) > 0) { traded = true; this.leisureEvent?.(p, 'boughtSet'); }
         if (act.buyItemId) {
           const it = world.entities.get('items', act.buyItemId);
           const want = it && it.category === 'potion' ? 3 : 1;
@@ -631,6 +675,7 @@ export class PlayerSystem implements SimulationSystem {
           else this.pm.feel(p, p.gold < 20 ? 'poor' : 'expensive');
           this.pm.autoEquip(p);
         }
+        if (act.buySet) this.pm.autoEquip(p);
         if (traded) this.pm.feel(p, 'trade');
         return this.done(m, tick);
       }
@@ -656,6 +701,7 @@ export class PlayerSystem implements SimulationSystem {
       }
       case 'pvp': {
         const t = this.mgr.actors.get(act.targetId);
+        this.brain.recentPvp.set(p.id, tick);
         if (!t || !isAlive(t) || ++act.ticks > 250 || !this.brain.mayAttack(p, Math.floor(t.x), Math.floor(t.y))) return this.done(m, tick);
         a.targetId = t.id;
         return;
@@ -691,8 +737,12 @@ export class PlayerSystem implements SimulationSystem {
           if (fish && this.pm.giveItem(p, fish.id, 1)) { this.pm.feel(p, 'loot', 0.4); this.leisureEvent?.(p, 'caught'); }
         }
         if (act.ticks % 90 === 0) this.pm.feel(p, act.action === 'sightsee' ? 'explore' : 'social', 0.3);
-        if (act.ticks === 1) this.leisureEvent?.(p, act.action);
-        if (act.ticks > act.duration) this.done(m, tick);
+        if (act.ticks === 1) { this.leisureEvent?.(p, act.action); if (act.action === 'pvpgate') this.rallyPvp(p, a); }
+        if (act.ticks > act.duration) {
+          // PvP players at the gate lead their little group into the zone.
+          if (act.action === 'pvpgate' && playerWeights(p).pvp > 0.5) { const go = this.pvpEntry(a); if (go) { m.act = go; m.stuck = 0; a.path = null; m.nextPlan = tick + 400; return; } }
+          this.done(m, tick);
+        }
         return;
       }
       case 'dungeon': {

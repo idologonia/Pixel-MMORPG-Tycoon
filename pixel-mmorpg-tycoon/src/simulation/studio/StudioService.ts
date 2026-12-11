@@ -18,8 +18,9 @@ export function entityCost(change: EntityChange['before'], col: EntityChange['co
   switch (col) {
     case 'objects': {
       const def = getObjectDef((change as { kind: string }).kind);
-      const furniture = (change as { interior?: { furniture: { kind: FurnitureKind }[] } }).interior?.furniture ?? [];
-      return (def ? OBJECT_COST[def.category] : 0) + furniture.reduce((n, f) => n + getFurniture(f.kind).cost, 0);
+      const interior = (change as { interior?: { furniture: { kind: FurnitureKind }[]; size?: string } }).interior;
+      const furniture = interior?.furniture ?? [];
+      return (def ? OBJECT_COST[def.category] : 0) + furniture.reduce((n, f) => n + getFurniture(f.kind).cost, 0) + (interior?.size === 'large' ? 40 : 0);
     }
     case 'npcs':
       return NPC_HIRE_COST;

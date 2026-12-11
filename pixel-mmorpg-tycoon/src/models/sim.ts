@@ -4,7 +4,7 @@ import type { ActiveEvent, EventRecord, HistorySample } from './events';
 
 export type GameMode = 'sandbox' | 'standard';
 
-export type PlayerBehavior = 'explorer' | 'fighter' | 'grinder' | 'trader' | 'questhunter' | 'casual' | 'pvp';
+export type PlayerBehavior = 'explorer' | 'fighter' | 'grinder' | 'trader' | 'questhunter' | 'casual' | 'pvp' | 'collector' | 'social';
 
 /** Things that make players happy or unhappy. Accumulated per player (for reviews & feedback). */
 export type FactorKey =
@@ -43,6 +43,10 @@ export interface PlayerState {
   name: string;
   classKey: ClassKey;
   behavior: PlayerBehavior;
+  /** Secondary profile that adds variety (older saves have none). */
+  behavior2?: PlayerBehavior;
+  /** How intensely they play, 0.6 (laid-back) .. 1.4 (try-hard). */
+  drive?: number;
   level: number;
   /** XP inside the current level. */
   xp: number;

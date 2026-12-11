@@ -10,6 +10,8 @@ import { Field, NumberInput, Select, TextInput } from '../components/Fields';
 import { SpritePreview } from '../components/SpritePreview';
 import { useEntityList } from '../hooks/useEntities';
 import { ItemIcon } from './ItemIcon';
+import { GearSetsView } from './GearSetsView';
+import { GEAR_ICON_KEYS } from '@/game/sprites/gearIcons';
 import { itemUsage, usageCount } from './usage';
 
 export function ItemsTab({ session }: { session: GameSession }) {
@@ -24,12 +26,15 @@ export function ItemsTab({ session }: { session: GameSession }) {
   );
   const item = items.find((i) => i.id === current) ?? shown[0];
   const eco = session.runtime.rpg.economy;
+  const [view, setView] = useState<'items' | 'sets'>('items');
+  if (view === 'sets') return <GearSetsView session={session} onBack={() => setView('items')} onOpen={(id) => { setCurrent(id); setView('items'); }} />;
 
   return (
     <div className="tab-page">
       <div className="panel tab-list">
         <div className="panel-header">{t('Item database')} ({items.length})
           <button className="btn small primary" onClick={() => setCurrent(session.entities.addItem(cat === 'all' ? 'misc' : cat).id)}>+ {t('New item')}</button>
+          <button className="btn small" onClick={() => setView('sets')} title={t('Complete gear sets by theme and level')}>🛡 {t('Gear sets')}</button>
         </div>
         <div className="section">
           <input className="input" placeholder={t('Search by name…')} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -77,6 +82,11 @@ export function ItemsTab({ session }: { session: GameSession }) {
   );
 }
 
+const ICON_GROUP_LABEL: Record<string, string> = {
+  basic: 'Basic', helm: 'Helmets', armor: 'Armour', gloves: 'Gloves', boots: 'Boots', pants: 'Pants', belt: 'Belts', cloak: 'Cloaks', shield: 'Shields',
+  sword: 'Swords', greatsword: 'Two-handed swords', axe: 'Axes', mace: 'Maces', staff: 'Staves', wand: 'Wands', bow: 'Bows', dagger: 'Daggers', amulet: 'Amulets', ring: 'Rings',
+};
+
 function ItemForm({ session, item, onDeleted, onDuplicated }: { session: GameSession; item: ItemDef; onDeleted: () => void; onDuplicated: (id: EntityId) => void }) {
   const up = (patch: Partial<ItemDef>, label = t('Edit item')) => session.entities.update('items', item.id, patch, label);
   const setStat = (k: keyof ItemStats, v: number) => {
@@ -98,6 +108,7 @@ function ItemForm({ session, item, onDeleted, onDuplicated }: { session: GameSes
     onDeleted();
   };
   const equippable = item.slot !== 'none';
+  const [iconGroup, setIconGroup] = useState(() => Object.keys(GEAR_ICON_KEYS).find((g) => GEAR_ICON_KEYS[g].includes(item.icon)) ?? 'basic');
 
   return (
     <div className="form">
@@ -111,8 +122,13 @@ function ItemForm({ session, item, onDeleted, onDuplicated }: { session: GameSes
         <textarea className="input" rows={2} value={item.description} maxLength={200} onChange={(e) => up({ description: e.target.value }, t('Edit description'))} />
       </Field>
       <Field label={t('Icon')}>
+        <div className="chip-row">
+          {['basic', ...Object.keys(GEAR_ICON_KEYS)].map((g) => (
+            <button key={g} className={`btn small ${iconGroup === g ? 'active' : ''}`} onClick={() => setIconGroup(g)}>{t(ICON_GROUP_LABEL[g] ?? g)}</button>
+          ))}
+        </div>
         <div className="icon-grid">
-          {ITEM_ICONS.map((ic) => (
+          {(iconGroup === 'basic' ? (ITEM_ICONS as readonly string[]) : GEAR_ICON_KEYS[iconGroup] ?? []).map((ic) => (
             <button key={ic} className={`icon-btn ${item.icon === ic ? 'active' : ''}`} title={ic} onClick={() => up({ icon: ic }, t('Change icon'))}>
               <SpritePreview frame={`icon:${ic}`} box={24} />
             </button>
@@ -126,6 +142,10 @@ function ItemForm({ session, item, onDeleted, onDuplicated }: { session: GameSes
         <Field label={t('Level requirement')}><NumberInput value={item.levelReq} min={1} max={session.runtime.rpg.progression.maxLevel} onChange={(levelReq) => up({ levelReq })} /></Field>
         <Field label={t('Stack size')}><NumberInput value={item.stackSize} min={1} max={999} onChange={(stackSize) => up({ stackSize: equippable ? 1 : stackSize })} /></Field>
       </div>
+      {item.slot === 'mainhand' && (
+        <label className="check"><input type="checkbox" checked={!!item.twoHanded} onChange={(e) => up({ twoHanded: e.target.checked || undefined })} /> {t('Two-handed (no off-hand item)')}</label>
+      )}
+      {item.set && <div className="hint">🛡 {t('Part of a gear set')}</div>}
       <Field label={t('Rarity')}>
         <div className="chip-row">
           {RARITIES.map((r) => (

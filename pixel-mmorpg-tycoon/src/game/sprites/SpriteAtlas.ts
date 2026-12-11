@@ -5,7 +5,9 @@ import { TILE_SIZE } from '@/data/terrain';
 import { ART_SCALE, ArtCanvas } from './ArtCanvas';
 import { drawCreature, drawHumanoid, NPC_LOOKS, PLAYER_LOOKS , drawPlayerPose, PLAYER_POSES, ARMOR_TIERS, gearedLook, gearCode } from './characterArt';
 import { OBJECT_ART } from './objectArt';
+import { DECOR_ART, DECOR_VARIANTS } from './decorArt';
 import { ICON_ART } from './iconArt';
+import { GEAR_ICON_ART } from './gearIcons';
 
 export interface Frame { x: number; y: number; w: number; h: number }
 export interface SpriteAtlasData { canvas: HTMLCanvasElement; frames: Record<string, Frame> }
@@ -25,9 +27,12 @@ export function getSpriteAtlas(): SpriteAtlasData {
   const jobs: { name: string; w: number; h: number; draw: (a: ArtCanvas) => void }[] = [];
 
   for (const o of OBJECTS) {
-    const paint = OBJECT_ART[o.key];
+    const w = o.w * TILE_SIZE, h = (o.h + (o.overhang ?? 0)) * TILE_SIZE;
+    const looks = DECOR_VARIANTS[o.key];
+    if (looks) { looks.forEach((paint, v) => jobs.push({ name: v ? `obj:${o.key}#${v}` : `obj:${o.key}`, w, h, draw: paint })); continue; }
+    const paint = OBJECT_ART[o.key] ?? DECOR_ART[o.key];
     if (!paint) continue;
-    jobs.push({ name: `obj:${o.key}`, w: o.w * TILE_SIZE, h: (o.h + (o.overhang ?? 0)) * TILE_SIZE, draw: paint });
+    jobs.push({ name: `obj:${o.key}`, w, h, draw: paint });
   }
   for (const t of NPC_TYPES)
     for (let f = 0; f < 2; f++) jobs.push({ name: `npc:${t.key}:${f}`, w: TILE_SIZE, h: TILE_SIZE, draw: (a) => drawHumanoid(a, NPC_LOOKS[t.key], f) });
@@ -42,7 +47,7 @@ export function getSpriteAtlas(): SpriteAtlasData {
         }
   for (const t of CREATURE_TYPES)
     for (let f = 0; f < 2; f++) jobs.push({ name: `cr:${t.key}:${f}`, w: t.size * TILE_SIZE, h: t.size * TILE_SIZE, draw: (a) => drawCreature(a, t.key, f) });
-  for (const [key, paint] of Object.entries(ICON_ART)) jobs.push({ name: `icon:${key}`, w: TILE_SIZE, h: TILE_SIZE, draw: paint });
+  for (const [key, paint] of [...Object.entries(ICON_ART), ...Object.entries(GEAR_ICON_ART)]) jobs.push({ name: `icon:${key}`, w: TILE_SIZE, h: TILE_SIZE, draw: paint });
   jobs.push({
     name: 'fx:quest', w: 8 * ART_SCALE, h: 10 * ART_SCALE,
     draw: (a) => { a.rect(2, 0, 4, 6, '#1a1020'); a.rect(3, 1, 2, 4, '#f2c14e'); a.rect(2, 7, 4, 3, '#1a1020'); a.rect(3, 8, 2, 1, '#f2c14e'); },

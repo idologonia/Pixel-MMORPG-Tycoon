@@ -1,6 +1,6 @@
 import type { EntityId } from '@/core/ids';
 import { EventBus } from '@/core/EventBus';
-import { getBehavior } from '@/data/playerTypes';
+import { playerWeights } from '@/data/playerTypes';
 import type { SeasonRecord } from '@/models/sim';
 import type { ActorManager } from '../actors/ActorManager';
 import type { ClanService } from '../clans/ClanService';
@@ -86,7 +86,7 @@ export class SeasonService {
     // The final day: competitive players love the race to the top.
     if (left > 0 && left <= MINUTES_PER_DAY) {
       for (const p of this.pm.online()) {
-        const w = getBehavior(p.behavior).weights;
+        const w = playerWeights(p);
         if (w.fight > 1 || w.pvp > 0.5 || p.clanId) this.pm.feel(p, 'season', 0.3);
       }
     }

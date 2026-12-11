@@ -77,8 +77,20 @@ export class ChatService implements SimulationSystem {
 
   /** Pastimes: fishing, AFK, campfire, dancing, sightseeing. */
   onLeisure(p: PlayerState, what: string): void {
-    const chance: Record<string, number> = { trained: 0.6, caught: 0.7, afk: 0.9, campfire: 0.4, dance: 0.5, sightsee: 0.3 };
-    if (CHAT[what] && this.actors.rand() < (chance[what] ?? 0)) this.say(p.id, this.pick(what));
+    const chance: Record<string, number> = {
+      trained: 0.6, caught: 0.7, afk: 0.9, campfire: 0.4, dance: 0.5, sightsee: 0.3,
+      market: 0.45, bank: 0.25, forge: 0.35, board: 0.35, gate: 0.5, pvpgate: 0.8, plaza: 0.35, tavern: 0.45, library: 0.25, pvpJoin: 0.7, boughtSet: 0.8,
+    };
+    const r = this.actors.rand();
+    // Collectors show off their rarest piece at the market and on the square.
+    if ((what === 'market' || what === 'plaza') && (p.behavior === 'collector' || p.behavior2 === 'collector') && r < 0.5) {
+      const best = Object.values(p.equipment).map((id) => (id ? this.world.entities.get('items', id) : undefined))
+        .filter((it) => it && (it.rarity === 'epic' || it.rarity === 'legendary' || it.rarity === 'rare'))[0];
+      if (best) { this.say(p.id, this.pick('showOff'), { item: best.name }); return; }
+    }
+    // Right after a PvP fight people talk about it.
+    if ((what === 'tavern' || what === 'plaza' || what === 'pvpgate') && p.stats.pvpKills > 0 && r < 0.25) { this.say(p.id, this.pick('pvpTalk')); return; }
+    if (CHAT[what] && r < (chance[what] ?? 0)) this.say(p.id, this.pick(what));
   }
 
   /** A random line of a chat category (English source key). */

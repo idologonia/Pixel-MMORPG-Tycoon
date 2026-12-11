@@ -30,9 +30,14 @@ export const rarityColor = (r: Rarity) => RARITIES.find((x) => x.key === r)?.col
 export const EQUIP_SLOTS: { key: EquipSlot; label: string }[] = [
   { key: 'none', label: 'Not equippable' },
   { key: 'mainhand', label: 'Weapon' },
+  { key: 'offhand', label: 'Off-hand' },
   { key: 'head', label: 'Head' },
   { key: 'chest', label: 'Chest' },
+  { key: 'hands', label: 'Hands' },
+  { key: 'legs', label: 'Legs' },
   { key: 'feet', label: 'Feet' },
+  { key: 'waist', label: 'Waist' },
+  { key: 'back', label: 'Back' },
   { key: 'ring', label: 'Ring' },
   { key: 'amulet', label: 'Amulet' },
 ];

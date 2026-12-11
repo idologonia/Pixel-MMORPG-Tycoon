@@ -4,6 +4,7 @@ import type { TileGrid } from '@/models/TileGrid';
 import { WORLD_SCHEMA_VERSION, type StartMode, type WorldSave } from '@/models/world';
 import { emptyEntities } from '@/models/entities';
 import { createDefaultItems, createDefaultRpg } from '@/data/rpgDefaults';
+import { createSetItems } from '@/data/gearSets';
 import { createDefaultSim, createDefaultStudio } from '@/data/studio';
 import type { GameMode } from '@/models/sim';
 import { START_MINUTES } from '@/simulation/time';
@@ -49,7 +50,7 @@ export function createWorldSave(opts: NewWorldOptions, pregenerated?: TileGrid):
     },
     map: { width: grid.width, height: grid.height, tilesRle: grid.toRle() },
     clock: { totalMinutes: START_MINUTES },
-    entities: { ...emptyEntities(), items: createDefaultItems() },
+    entities: { ...emptyEntities(), items: [...createDefaultItems(), ...createSetItems()] },
     rpg: createDefaultRpg(opts.startingGold),
     sim: createDefaultSim(),
     studio: createDefaultStudio(opts.gameMode ?? 'sandbox', opts.difficulty, opts.startMode ?? 'ready'),

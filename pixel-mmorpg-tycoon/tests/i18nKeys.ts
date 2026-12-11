@@ -1,4 +1,6 @@
 import { BIOMES } from '@/data/biomes';
+import { SET_THEMES, SET_TIERS } from '@/data/gearSets';
+import { INTERIOR_SIZES } from '@/data/furniture';
 import { ZONES } from '@/data/zones';
 import { CAMPAIGNS, FEATURES, STAFF } from '@/data/progression';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -49,6 +51,10 @@ export function dynamicKeys(): Set<string> {
   const k = new Set<string>();
   TERRAINS.forEach((x) => k.add(x.name));
   BIOMES.forEach((x) => k.add(x.name));
+  SET_THEMES.forEach((x) => { k.add(x.name); k.add(x.description); x.pieces.forEach((p) => k.add(p.name)); });
+  SET_TIERS.forEach((x) => k.add(x.name));
+  INTERIOR_SIZES.forEach((x) => k.add(x.name));
+  ['Basic', 'Helmets', 'Armour', 'Gloves', 'Boots', 'Pants', 'Belts', 'Cloaks', 'Shields', 'Swords', 'Two-handed swords', 'Axes', 'Maces', 'Staves', 'Wands', 'Bows', 'Daggers', 'Amulets', 'Rings'].forEach((x) => k.add(x));
   ZONES.forEach((x) => { k.add(x.name); k.add(x.hint); });
   k.add('Zones');
   FEATURES.forEach((x) => { k.add(x.name); k.add(x.hint); });

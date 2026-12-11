@@ -20,6 +20,8 @@ export interface ObjectDef {
   walkableOverride?: boolean;
   /** Extra sprite height above the footprint, in tiles (trees, towers). */
   overhang?: number;
+  /** Number of different looks (picked per object, stable). */
+  variants?: number;
 }
 
 export const OBJECTS: readonly ObjectDef[] = [
@@ -75,6 +77,28 @@ export const OBJECTS: readonly ObjectDef[] = [
   { key: 'dungeon_entrance', name: 'Dungeon Entrance', category: 'special', w: 2, h: 2, blocks: false },
   { key: 'cave_entrance', name: 'Cave Entrance', category: 'special', w: 2, h: 2, blocks: false },
   { key: 'player_spawn', name: 'Player Spawn', category: 'spawns', w: 1, h: 1, blocks: false, flat: true },
+  // v24 decor
+  { key: 'fountain', name: 'Fountain', category: 'decorations', w: 2, h: 2, blocks: true, overhang: 1 },
+  { key: 'lantern', name: 'Lantern', category: 'decorations', w: 1, h: 1, blocks: true, overhang: 1 },
+  { key: 'brazier', name: 'Brazier', category: 'decorations', w: 1, h: 1, blocks: true },
+  { key: 'notice_board', name: 'Notice Board', category: 'decorations', w: 1, h: 1, blocks: true, overhang: 1 },
+  { key: 'flag', name: 'Flag', category: 'decorations', w: 1, h: 1, blocks: true, overhang: 2, variants: 4 },
+  { key: 'shop_sign', name: 'Shop Sign', category: 'decorations', w: 1, h: 1, blocks: false, overhang: 1, variants: 5 },
+  { key: 'market_tent', name: 'Market Tent', category: 'decorations', w: 2, h: 2, blocks: true, overhang: 1, variants: 4 },
+  { key: 'crates_stack', name: 'Stacked Crates', category: 'decorations', w: 1, h: 1, blocks: true, overhang: 1, variants: 3 },
+  { key: 'sack', name: 'Sack', category: 'decorations', w: 1, h: 1, blocks: true, variants: 3 },
+  { key: 'wood_pile', name: 'Wood Pile', category: 'decorations', w: 2, h: 1, blocks: true },
+  { key: 'stone_fence', name: 'Stone Fence', category: 'decorations', w: 1, h: 1, blocks: true },
+  { key: 'hedge', name: 'Hedge', category: 'bushes', w: 1, h: 1, blocks: true },
+  { key: 'planter', name: 'Flower Planter', category: 'decorations', w: 1, h: 1, blocks: true, variants: 4 },
+  { key: 'flower_bed', name: 'Flower Bed', category: 'bushes', w: 1, h: 1, blocks: false, flat: true, variants: 5 },
+  { key: 'bush_round', name: 'Round Bush', category: 'bushes', w: 1, h: 1, blocks: false, variants: 4 },
+  { key: 'tree_autumn', name: 'Autumn Tree', category: 'trees', w: 1, h: 1, blocks: true, overhang: 1, variants: 3 },
+  { key: 'rock_small', name: 'Pebbles', category: 'rocks', w: 1, h: 1, blocks: false, flat: true, variants: 3 },
+  { key: 'milestone', name: 'Milestone', category: 'roads', w: 1, h: 1, blocks: true },
+  { key: 'cobble', name: 'Cobblestone', category: 'roads', w: 1, h: 1, blocks: false, flat: true },
+  { key: 'statue_hero', name: 'Hero Statue', category: 'decorations', w: 1, h: 1, blocks: true, overhang: 2 },
+  { key: 'mage_tower', name: 'Mage Tower', category: 'buildings', w: 2, h: 2, blocks: true, overhang: 2 },
 ];
 
 const BY_KEY = new Map(OBJECTS.map((o) => [o.key, o]));

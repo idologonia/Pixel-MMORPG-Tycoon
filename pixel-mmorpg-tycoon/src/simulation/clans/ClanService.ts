@@ -2,7 +2,7 @@ import { createId, type EntityId } from '@/core/ids';
 import { EventBus } from '@/core/EventBus';
 import { getLang } from '@/i18n';
 import { CLAN_COLORS, CLAN_STYLES, clanName, clanTag, DRAMA_LIMIT, MAX_CLAN_SIZE, styleFor } from '@/data/clanData';
-import { getBehavior } from '@/data/playerTypes';
+import { playerWeights } from '@/data/playerTypes';
 import type { CreatureTemplate, SpawnArea } from '@/models/entities';
 import type { ItemStack } from '@/models/rpg';
 import type { Clan, LairStats, PlayerState, RaidRecord, RaidState } from '@/models/sim';
@@ -209,7 +209,7 @@ export class ClanService implements SimulationSystem {
     const free = online.filter((p) => !p.clanId && p.level >= 4 && !p.cheat);
     const wanted = Math.max(1, Math.floor(online.length / 12));
     if (free.length < 6 || this.sim.clans.length >= wanted || this.rand() > 0.45) return;
-    const score = (p: PlayerState) => { const w = getBehavior(p.behavior).weights; return w.social + w.fight * 0.5 + p.level / 20 + this.rand() * 0.5; };
+    const score = (p: PlayerState) => { const w = playerWeights(p); return w.social + w.fight * 0.5 + p.level / 20 + this.rand() * 0.5; };
     const founder = free.sort((a, b) => score(b) - score(a))[0];
     const clan = this.found(founder);
     // A couple of friends join right away.
@@ -220,7 +220,7 @@ export class ClanService implements SimulationSystem {
     if (!this.sim.clans.length) return;
     for (const p of online) {
       if (p.clanId || p.level < 3 || p.cheat === 'griefer') continue;
-      const w = getBehavior(p.behavior).weights;
+      const w = playerWeights(p);
       if (this.rand() > 0.06 * (1 + w.social)) continue;
       const style = styleFor(p.behavior);
       const open = this.sim.clans.filter((c) => c.members.length < MAX_CLAN_SIZE);
@@ -265,7 +265,7 @@ export class ClanService implements SimulationSystem {
     }
     // Pick-up groups of clanless players ("LFG raid, need heals").
     if (this.rand() < 0.3) {
-      const free = online.filter((p) => !p.clanId && !busy(p) && getBehavior(p.behavior).weights.fight > 0.4);
+      const free = online.filter((p) => !p.clanId && !busy(p) && playerWeights(p).fight > 0.4);
       const pick = this.chooseLair(free, lairs, true);
       if (pick) this.startRaid(null, pick.members, pick.lair);
     }

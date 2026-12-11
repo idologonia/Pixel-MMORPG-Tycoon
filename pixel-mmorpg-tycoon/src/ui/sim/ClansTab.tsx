@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CLAN_STYLES } from '@/data/clanData';
-import { getBehavior } from '@/data/playerTypes';
+import { profileNames } from '@/data/playerTypes';
 import { t } from '@/i18n';
 import type { Clan, PlayerState, RaidRecord } from '@/models/sim';
 import type { GameSession } from '@/session/GameSession';
@@ -181,7 +181,7 @@ function ClanDetail({ session, clan, onPlayer }: { session: GameSession; clan: C
         {members.map((p) => (
           <button key={p.id} className="el-row" onClick={() => onPlayer(p)}>
             <SpritePreview frame={`pl:${p.classKey}:0`} box={16} />
-            <span className="grow">{p.id === clan.leaderId ? '★ ' : ''}{p.name} <span className="hint">{t('Lv')} {p.level} · {t(getBehavior(p.behavior).name)}</span></span>
+            <span className="grow">{p.id === clan.leaderId ? '★ ' : ''}{p.name} <span className="hint">{t('Lv')} {p.level} · {profileNames(p).map((n) => t(n)).join(' + ')}</span></span>
             <span className={p.online ? 'good-text' : 'hint'}>{p.online ? t('online') : t('offline')}</span>
             <span style={{ color: moodColor(p.satisfaction) }}>{Math.round(p.satisfaction)}%</span>
           </button>
