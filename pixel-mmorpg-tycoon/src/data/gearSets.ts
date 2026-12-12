@@ -143,12 +143,12 @@ export function parseSet(set: string): { theme: SetTheme; tier: (typeof SET_TIER
 }
 
 /** Bump when tiers, stats or prices of the built-in sets change (old worlds are updated on load). */
-export const GEAR_SETS_VERSION = 2;
+export const GEAR_SETS_VERSION = 3;
 
 /**
  * Bring a world's set items up to the current definitions: same ids (so
  * inventories, shops and loot keep working), new levels, stats and prices,
- * plus any tiers the world is missing. Only for worlds that already had sets.
+ * plus any tiers (or whole sets) the world is missing.
  */
 export function upgradeSetItems(items: ItemDef[]): { updated: ItemDef[]; added: ItemDef[] } {
   const fresh = new Map(createSetItems().map((i) => [i.key!, i]));
@@ -160,6 +160,6 @@ export function upgradeSetItems(items: ItemDef[]): { updated: ItemDef[]; added: 
     const f = fresh.get(it.key);
     if (f) updated.push({ ...it, name: f.name, description: f.description, set: f.set, icon: f.icon, rarity: f.rarity, value: f.value, levelReq: f.levelReq, stats: f.stats, slot: f.slot, category: f.category, twoHanded: f.twoHanded });
   }
-  const added = have.size ? [...fresh.values()].filter((f) => !have.has(f.key!)) : [];
+  const added = [...fresh.values()].filter((f) => !have.has(f.key!));
   return { updated, added };
 }

@@ -10,7 +10,7 @@ import type { WorldRuntime } from '../WorldRuntime';
 import type { ActorManager } from '../actors/ActorManager';
 import type { Actor } from '../actors/Actor';
 import { EventBus } from '@/core/EventBus';
-import { sellsSet, setPrice, worldSets } from '@/systems/rpg/gearSets';
+import { buysItem, isBuyer, sellsSet, setPrice, tradeFund, worldSets } from '@/systems/rpg/gearSets';
 
 export type TradeKind = 'sale' | 'purchase' | 'restock' | 'loot' | 'harvest';
 
@@ -48,7 +48,7 @@ const HISTORY_POINTS = 72;
 export class EconomyService {
   readonly events = new EventBus<EconomyEvents>();
   readonly trades: Trade[] = [];
-  readonly totals = { volume: 0, taxes: 0, count: 0, sinks: 0 };
+  readonly totals = { volume: 0, taxes: 0, count: 0, sinks: 0, faucets: 0 };
   readonly merchantRevenue = new Map<EntityId, number>();
   readonly itemVolume = new Map<EntityId, number>();
   /** Average shop price per item, sampled every game hour. */
@@ -72,6 +72,38 @@ export class EconomyService {
 
   merchants(): NpcDef[] {
     return this.world.entities.list('npcs').filter((n) => n.shop.enabled);
+  }
+
+  /** NPCs that buy from players (shops and dedicated buyers). */
+  buyers(): NpcDef[] {
+    return this.world.entities.list('npcs').filter(isBuyer);
+  }
+
+  /** Nearest living buyer that takes the most of these items (by value). */
+  pickBuyer(from: { x: number; y: number }, items: { itemId: EntityId; qty: number }[]): NpcDef | null {
+    let best: NpcDef | null = null, bestScore = -Infinity;
+    for (const m of this.buyers()) {
+      const a = this.actors.actors.get(m.id);
+      if (!a || a.state === 'dead') continue;
+      let worth = 0;
+      for (const s of items) { const it = this.item(s.itemId); if (it && buysItem(m, it)) worth += it.value * s.qty; }
+      if (worth <= 0) continue;
+      const score = worth - Math.hypot(a.x - from.x, a.y - from.y) * 2;
+      if (score > bestScore) { bestScore = score; best = m; }
+    }
+    return best;
+  }
+
+  /** The town keeps buyers' purses topped up (money enters the world through trade). */
+  refillFunds(minutes: number): void {
+    for (const m of this.buyers()) {
+      const fund = tradeFund(m);
+      if (m.gold >= fund) continue;
+      const add = Math.min(fund - m.gold, Math.ceil(fund * 0.25 * (minutes / 60)));
+      if (add <= 0) continue;
+      this.world.entities.update('npcs', m.id, { gold: m.gold + add });
+      this.totals.faucets += add;
+    }
   }
 
   private record(t: Trade): void {
@@ -123,7 +155,7 @@ export class EconomyService {
     const seller = this.resolve(sellerRef);
     const merchant = store.get('npcs', merchantId);
     const item = this.item(itemId);
-    if (!seller || !merchant || !item || item.value <= 0) return 0;
+    if (!seller || !merchant || !item || item.value <= 0 || !buysItem(merchant, item)) return 0;
     const entry = merchant.shop.items.find((s) => s.itemId === itemId) ?? null;
     const unit = buyPrice(item, entry, this.eco);
     const affordable = unit > 0 ? Math.min(qty, Math.floor(merchant.gold / unit)) : qty;

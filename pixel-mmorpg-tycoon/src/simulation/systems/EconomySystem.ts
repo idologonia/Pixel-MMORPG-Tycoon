@@ -28,6 +28,7 @@ export class EconomySystem implements SimulationSystem {
     const absHour = Math.floor(now / 60);
 
     this.econ.restock(dtMinutes);
+    this.econ.refillFunds(dtMinutes);
 
     const items = itemKeyIndex(ctx.world.entities.list('items'));
     const wheat = items.get('wheat');

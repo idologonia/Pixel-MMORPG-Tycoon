@@ -9,6 +9,7 @@ import { compact as compactInv } from '@/systems/rpg/inventory';
 import { sellPrice } from '@/systems/rpg/pricing';
 import { SpritePreview } from '../../components/SpritePreview';
 import { ShopGearPanel } from './ShopGearPanel';
+import { BuyerPanel } from './BuyerPanel';
 
 /** Full NPC editor; every change is one (merged) undo step and applies to the live NPC immediately. */
 export function NpcForm({ session, npc, compact = false }: { session: GameSession; npc: NpcDef; compact?: boolean }) {
@@ -78,6 +79,9 @@ export function NpcForm({ session, npc, compact = false }: { session: GameSessio
                 columns={[{ key: 'stock', label: t('Stock'), min: 0, max: 9999 }, { key: 'maxStock', label: t('Max'), min: 0, max: 9999 }]}
                 extra={{ label: t('Price'), render: (row) => { const it = session.runtime.entities.get('items', row.itemId); return it ? sellPrice(it, row, session.runtime.rpg.economy) : '—'; } }} />
             )}
+          </Field>
+          <Field label={t('Buys from players')}>
+            <BuyerPanel session={session} npc={npc} />
           </Field>
           {npc.shop.enabled && (
             <Field label={t('Gear for sale')}>

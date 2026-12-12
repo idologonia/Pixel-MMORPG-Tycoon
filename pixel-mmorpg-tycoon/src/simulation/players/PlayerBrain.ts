@@ -2,7 +2,7 @@ import { serviceBuilding } from '@/data/buildings';
 import type { EntityId } from '@/core/ids';
 import { playerProfile, playerWeights, type SpotKind } from '@/data/playerTypes';
 import { Hotspots } from './Hotspots';
-import { merchantSetTiers, sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
+import { buysItem, merchantSetTiers, sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
 import { parseSet } from '@/data/gearSets';
 import type { ItemDef } from '@/models/rpg';
 import { TerrainId } from '@/data/terrain';
@@ -401,14 +401,15 @@ export class PlayerBrain {
     }
 
     // Sell what they don't need: duplicates, worse gear, piles of loot. Traders do it eagerly.
-    const junk = this.junk(p);
+    const buyers = this.econ.buyers();
+    const junk = this.junk(p).filter((s) => { const it = this.world.entities.get('items', s.itemId); return !!it && buyers.some((b) => buysItem(b, it)); });
     const junkSlots = junk.length;
     const slotsUsed = p.inventory.length;
     const junkValue = junk.reduce((n, s) => n + (this.world.entities.get('items', s.itemId)?.value ?? 0) * s.qty, 0);
     if (junkSlots >= 3 || junkValue >= 60 || slotsUsed >= 16 || (junkSlots >= 1 && w.trade > 1)) {
       const urgency = Math.min(0.5, junkSlots * 0.05 + junkValue / 1500) + (slotsUsed >= 20 ? 0.3 : 0) + (this.isSafe(Math.floor(a.x), Math.floor(a.y)) ? 0.1 : 0);
       add('trade', Math.min(0.95, 0.35 + 0.25 * w.trade + urgency), () => {
-        const m = this.econ.pickMerchant(a);
+        const m = this.econ.pickBuyer(a, junk);
         return m ? { kind: 'trade', merchantId: m.id } : null;
       });
     }

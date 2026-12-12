@@ -62,7 +62,13 @@ export interface NpcDef {
   inventory: ItemStack[];
   /** Coins the NPC carries (used for trading). */
   gold: number;
-  shop: { enabled: boolean; items: ShopEntry[]; /** Sells complete gear sets (blacksmiths always do). */ sellsSets?: boolean; /** Set tiers (0..6) sold as complete sets; unset = the first three (up to level 10). */ setTiers?: number[] };
+  shop: { enabled: boolean; items: ShopEntry[]; /** Sells complete gear sets (blacksmiths always do). */ sellsSets?: boolean; /** Set tiers (0..6) sold as complete sets; unset = the first three (up to level 10). */ setTiers?: number[];
+    /** Item categories this NPC buys from players (unset = default for its type). */
+    buys?: string[];
+    /** Buys from players even without a shop (e.g. a tanner or a farmer). */
+    buyer?: boolean;
+    /** Trade fund: the town tops the NPC's purse back up to this each day so it can keep buying. */
+    fund?: number };
   /** Working hours, 0–24. Outside them the NPC goes home and rests. */
   workStart: number;
   workEnd: number;

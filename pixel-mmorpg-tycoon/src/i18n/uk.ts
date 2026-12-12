@@ -2248,4 +2248,17 @@ export const uk: Record<string, string> = {
   "Remove set pieces": "Прибрати речі комплектів",
   "Gear for sale": "Спорядження на продаж",
   "No merchant sells this tier. Open a blacksmith → Gear for sale and tick it.": "Жоден торговець не продає цей рівень. Відкрийте коваля → «Спорядження на продаж» і позначте його.",
+
+  "Resources (hides, ore, wood…)": "Ресурси (шкури, руда, дерево…)",
+  "Misc": "Інше",
+  "Change what this NPC buys": "Змінити, що купує NPC",
+  "Toggle buyer": "Перемкнути скупника",
+  "Buys items from players (no shop needed)": "Скуповує речі в гравців (без крамниці)",
+  "Players bring their spare loot and gear here. Only ticked kinds of items are bought.": "Гравці несуть сюди зайву здобич і спорядження. Купуються лише позначені види речей.",
+  "Buys everything": "Купує все",
+  "Default for type": "Як для цього типу",
+  "Trade fund ({cur}): the town tops the purse back up to this over a few hours, so the NPC never runs out of coins for buying.": "Торговий фонд ({cur}): місто за кілька годин поповнює гаманець до цієї суми, щоб NPC завжди мав чим платити.",
+  "Edit trade fund": "Змінити торговий фонд",
+  "Buys nothing right now.": "Зараз нічого не купує.",
+  "Buys from players": "Скуповує в гравців",
 };

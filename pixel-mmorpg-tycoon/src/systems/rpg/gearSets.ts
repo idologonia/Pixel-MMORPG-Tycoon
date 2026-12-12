@@ -31,6 +31,32 @@ export function setPrice(pieces: readonly ItemDef[], eco: EconomyConfig): number
 }
 
 /** Blacksmiths (and any merchant flagged so) sell complete sets made to order. */
+export const BUY_CATEGORIES = ['weapon', 'armor', 'accessory', 'potion', 'food', 'resource', 'material', 'misc'] as const;
+
+/** What each NPC type buys from players by default. */
+export const DEFAULT_BUYS: Record<string, readonly string[]> = {
+  merchant: BUY_CATEGORIES,
+  blacksmith: ['weapon', 'armor', 'accessory', 'material', 'resource'],
+  healer: ['potion', 'food', 'resource'],
+  farmer: ['food', 'resource'],
+};
+
+export function buyCategories(n: NpcDef): readonly string[] {
+  return n.shop.buys ?? DEFAULT_BUYS[n.type] ?? (n.shop.enabled ? BUY_CATEGORIES : []);
+}
+
+/** Does this NPC buy items from players at all? */
+export function isBuyer(n: NpcDef): boolean {
+  return (n.shop.enabled || !!n.shop.buyer) && buyCategories(n).length > 0;
+}
+
+export function buysItem(n: NpcDef, it: ItemDef): boolean {
+  return it.category !== 'quest' && it.value > 0 && isBuyer(n) && buyCategories(n).includes(it.category);
+}
+
+export const DEFAULT_FUND = 500;
+export const tradeFund = (n: NpcDef) => n.shop.fund ?? DEFAULT_FUND;
+
 export function sellsSets(n: NpcDef): boolean {
   return n.shop.enabled && (n.type === 'blacksmith' || !!n.shop.sellsSets);
 }

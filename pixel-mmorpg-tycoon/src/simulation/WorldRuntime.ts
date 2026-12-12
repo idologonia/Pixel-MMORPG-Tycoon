@@ -1,3 +1,4 @@
+import { sellsSets } from '@/systems/rpg/gearSets';
 import { GEAR_SETS_VERSION, upgradeSetItems } from '@/data/gearSets';
 import { areaTiles, fillHoles, shapeFrom } from './spawnShape';
 import { EventBus } from '@/core/EventBus';
@@ -85,6 +86,9 @@ export class WorldRuntime {
       const { updated, added } = upgradeSetItems(this.entities.list('items'));
       for (const it of updated) Object.assign(this.entities.get('items', it.id)!, it);
       for (const it of added) this.entities.add('items', it);
+      // No blacksmith in the world: general stores make sets instead, so players can buy them at all.
+      const npcs = this.entities.list('npcs');
+      if (!npcs.some(sellsSets)) for (const n of npcs) if (n.shop.enabled && n.type === 'merchant') n.shop = { ...n.shop, sellsSets: true };
       this.rpg.gearSetsVersion = GEAR_SETS_VERSION;
     }
     // Older painted spawn areas had holes cut by trees/chests: heal them.

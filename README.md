@@ -331,3 +331,10 @@ React UI ──(Zustand: інструмент, налаштування)──�
 
 - The weapon in hand matches what is equipped (sword, axe, mace, staff, bow, dagger, spear), coloured by its material.
 - NPC → Shop → **Gear for sale**: tick which set tiers a merchant makes (each shows its price and how many players have reached that level), or put single pieces of a chosen tier on the shelves. By default merchants sell tiers up to level 10. Better gear has to be unlocked for a specific merchant, and players buy only from merchants that sell it.
+
+## v27 — old saves, buyers and trade funds
+
+- Old saves: on load, worlds get every missing gear set (including worlds saved before v24, which had none). If a world has no blacksmith, general stores sell sets instead.
+- NPC → **Buys from players**: tick which kinds of items an NPC buys (weapons, armour, potions, food, resources/hides, materials…). Any NPC can buy without a shop (e.g. a farmer or a tanner in the village). Defaults: the merchant buys everything, the blacksmith buys gear and materials, the healer buys potions and herbs, the farmer buys food and resources.
+- **Trade fund**: the town tops a buyer's purse back up (500 by default), so merchants don't run out of coins and players can actually sell their junk.
+- Players go to the buyer that takes the most of their junk and ignore items nobody buys.

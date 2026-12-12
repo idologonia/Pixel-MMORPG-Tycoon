@@ -60,4 +60,37 @@ describe('phase 22: gear economy and visible sets', () => {
     const wearing = w.rt.sim.players.filter((p) => Object.values(p.equipment).filter((id) => id && w.rt.entities.get('items', id)?.set).length >= 4);
     expect(wearing.length).toBeGreaterThan(5);
   }, 120000);
+
+  it('players sell 10 identical tunics and piles of hides to NPCs that buy them', () => {
+    const w = buildWorld({ size: 96, npcs: 10, seed: 2 });
+    const p = w.players.join()!;
+    const tunic = w.rt.entities.list('items').find((i) => i.slot === 'chest' && i.levelReq <= 1 && !i.set)!;
+    const hide = w.rt.entities.list('items').find((i) => (i.category === 'resource' || i.category === 'material') && i.value > 0)!;
+    p.inventory = [{ itemId: tunic.id, qty: 10 }, { itemId: hide.id, qty: 40 }];
+    const junk = w.brain.junk(p);
+    expect(junk.find((s) => s.itemId === tunic.id)?.qty).toBeGreaterThanOrEqual(9);
+    expect(junk.find((s) => s.itemId === hide.id)?.qty).toBe(40);
+    const buyer = w.econ.pickBuyer({ x: 0, y: 0 }, junk)!;
+    expect(buyer).toBeTruthy();
+    w.rt.entities.update('npcs', buyer.id, { gold: 0 });
+    w.econ.refillFunds(60 * 8);
+    expect(w.rt.entities.get('npcs', buyer.id)!.gold).toBeGreaterThan(0);
+    const got = w.econ.sellToMerchant(w.players.trader(p), buyer.id, hide.id, 40);
+    expect(got).toBeGreaterThan(0);
+  });
+
+  it('an NPC only buys the kinds of items it is set to buy', () => {
+    const w = buildWorld({ size: 96, npcs: 10, seed: 2 });
+    const m = w.econ.merchants()[0];
+    w.rt.entities.update('npcs', m.id, { gold: 5000, shop: { ...m.shop, buys: ['food'] } });
+    const p = w.players.join()!;
+    const sword = w.rt.entities.list('items').find((i) => i.category === 'weapon' && i.value > 0)!;
+    p.inventory = [{ itemId: sword.id, qty: 1 }];
+    expect(w.econ.sellToMerchant(w.players.trader(p), m.id, sword.id, 1)).toBe(0);
+  });
+
+  it('old saves without any sets get all of them on load', () => {
+    expect(upgradeSetItems([]).added.length).toBe(createSetItems().length);
+  });
+
 });
