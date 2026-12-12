@@ -110,7 +110,7 @@ export class PlayerBrain {
   private setsCache: { rev: number; sets: Map<string, ItemDef[]> } | null = null;
 
   /** A complete gear set worth buying in one go (players who don't want to hunt for each piece). */
-  setTarget(p: PlayerState, a: Actor): { merchantId: EntityId; set: string } | null {
+  setTarget(p: PlayerState, a: Actor): { merchantId: EntityId; set: string; gain: number } | null {
     const rev = this.world.entities.colVersion.items;
     if (!this.setsCache || this.setsCache.rev !== rev) this.setsCache = { rev, sets: worldSets(this.world.entities.list('items')) };
     if (!this.setsCache.sets.size) return null;
@@ -139,7 +139,7 @@ export class PlayerBrain {
       const d = Math.hypot(act.x - a.x, act.y - a.y);
       if (d < bd) { bd = d; merchantId = m.id; }
     }
-    return merchantId ? { merchantId, set: pick.set } : null;
+    return merchantId ? { merchantId, set: pick.set, gain: pick.gain } : null;
   }
 
   private rand() {
@@ -373,6 +373,8 @@ export class PlayerBrain {
       options.push([score + this.rand() * 0.15 + (current?.kind === kind ? 0.08 : 0), make]);
 
     if (p.cheat === 'goldseller') return { kind: 'social', ...this.safeSpot(a), ticks: 0 };
+    // A set purchase is a trip worth finishing: don't drop it halfway to the blacksmith.
+    if (current?.kind === 'trade' && current.buySet && hpPct >= 0.35 && this.actors.actors.get(current.merchantId)?.state !== 'dead') return current;
     const raid = this.clans?.raidOf(p.id);
     if (raid) add('raid', 2, () => ({ kind: 'raid', raidId: raid.id }));
     if (hpPct < 0.35) add('rest', 1, () => ({ kind: 'rest', ...this.restSpot(a, p) }));
@@ -419,7 +421,8 @@ export class PlayerBrain {
     // Ready-made sets: casual, social and collector types like the one-click option most.
     if (p.gold > 100) {
       const st = this.setTarget(p, a);
-      if (st) add('trade', 0.45 + 0.35 * Math.max(w.social, w.trade) / 1.5, () => ({ kind: 'trade', merchantId: st.merchantId, buySet: st.set }));
+      // A clear upgrade is exciting: the bigger the gain, the sooner they go shopping.
+      if (st) add('trade', Math.min(1.05, 0.7 + st.gain / 60 + 0.15 * Math.max(w.social, w.trade)), () => ({ kind: 'trade', merchantId: st.merchantId, buySet: st.set }));
     }
 
     // Gathering places: markets, the forge, notice boards, PvP gates, squares, taverns…

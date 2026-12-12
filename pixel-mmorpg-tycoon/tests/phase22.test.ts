@@ -51,4 +51,13 @@ describe('phase 22: gear economy and visible sets', () => {
     expect(weaponKind('staff0_arcane')).toBe('staff');
     expect(weaponKind('mace0_gold')).toBe('hammer');
   });
+
+  it('rich players actually go and buy a set, and wear it', () => {
+    const w = buildWorld({ size: 160, npcs: 40, seed: 1 });
+    w.players.seedInitial(40);
+    for (const p of w.rt.sim.players) { p.level = 8; p.gold = 1500; }
+    for (let i = 0; i < 60 * 24; i++) w.engine.step();
+    const wearing = w.rt.sim.players.filter((p) => Object.values(p.equipment).filter((id) => id && w.rt.entities.get('items', id)?.set).length >= 4);
+    expect(wearing.length).toBeGreaterThan(5);
+  }, 120000);
 });

@@ -674,6 +674,7 @@ export class PlayerSystem implements SimulationSystem {
         }
         if (act.buySet) this.pm.autoEquip(p);
         if (traded) this.pm.feel(p, 'trade');
+        m.act = null;
         return this.done(m, tick);
       }
       case 'explore': {
