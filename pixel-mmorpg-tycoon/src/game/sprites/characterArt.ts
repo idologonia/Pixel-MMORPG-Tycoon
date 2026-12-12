@@ -24,6 +24,8 @@ export interface HumanoidLook {
   h: string; s: string; b: string; B: string; a: string; l: string; f: string; e?: string;
   accessory?: NpcTypeDef['accessory'] | 'ears' | 'ribs' | 'tusks' | 'horns';
   weapon?: 'spear' | 'dagger' | 'axe' | 'hammer' | 'staff' | 'sword' | 'bow';
+  /** Weapon metal colour (material gear). */
+  w?: string;
 }
 
 export function drawHumanoid(a: ArtCanvas, look: HumanoidLook, frame: number, ox = 0, oy = 0) {
@@ -83,28 +85,29 @@ function drawAccessory(P: Px, look: HumanoidLook): void {
 }
 
 function drawWeapon(P: Px, look: HumanoidLook): void {
+  const m = look.w ?? '#d8dde2', m2 = look.w ?? '#b8c0c8', hd = look.w ?? '#4a4a52';
   switch (look.weapon) {
     case 'spear':
       for (let y = 2; y <= 13; y++) P(14, y, '#8a5a34');
-      P(14, 0, '#d8dde2'); P(14, 1, '#b8c0c8'); P(13, 1, '#b8c0c8'); P(15, 1, '#b8c0c8');
+      P(14, 0, m); P(14, 1, m2); P(13, 1, m2); P(15, 1, m2);
       break;
     case 'dagger':
-      P(14, 6, '#d8dde2'); P(14, 7, '#d8dde2'); P(14, 8, '#5e3b20');
+      P(14, 6, m); P(14, 7, m); P(14, 8, '#5e3b20');
       break;
     case 'axe':
       for (let y = 3; y <= 10; y++) P(14, y, '#5e3b20');
-      P(13, 3, '#b8c0c8'); P(15, 3, '#b8c0c8'); P(13, 4, '#b8c0c8'); P(15, 4, '#b8c0c8'); P(15, 5, '#b8c0c8');
+      P(13, 3, m2); P(15, 3, m2); P(13, 4, m2); P(15, 4, m2); P(15, 5, m2);
       break;
     case 'hammer':
       for (let y = 5; y <= 10; y++) P(14, y, '#5e3b20');
-      P(13, 4, '#4a4a52'); P(14, 4, '#4a4a52'); P(15, 4, '#4a4a52'); P(13, 5, '#4a4a52'); P(15, 5, '#4a4a52');
+      P(13, 4, hd); P(14, 4, hd); P(15, 4, hd); P(13, 5, hd); P(15, 5, hd);
       break;
     case 'staff':
       for (let y = 1; y <= 13; y++) P(14, y, '#6e4a2c');
       P(14, 0, look.a); P(13, 0, look.a); P(15, 0, look.a);
       break;
     case 'sword':
-      for (let y = 2; y <= 8; y++) P(14, y, '#e0e8f0');
+      for (let y = 2; y <= 8; y++) P(14, y, (look.w ?? '#e0e8f0'));
       P(13, 9, '#b0832a'); P(14, 9, '#b0832a'); P(15, 9, '#b0832a'); P(14, 10, '#5e3b20');
       break;
     case 'bow':
@@ -221,7 +224,7 @@ export function drawPlayerPose(a: ArtCanvas, look: HumanoidLook, pose: PlayerPos
   const P: Px = (x, y, c) => a.px(ox + x, oy + y + bodyDy, c);
   drawAccessory(P, look);
   const W = (x: number, y: number, c: string) => P(x, y, c);
-  const steel = '#e0e8f0', wood = '#6e4a2c';
+  const steel = look.w ?? '#e0e8f0', wood = '#6e4a2c', head = look.w ?? '#4a4a52';
   switch (pose) {
     case 'attack0': // wind-up: weapon raised behind
     case 'attack1': { // strike: weapon thrust forward
@@ -235,10 +238,10 @@ export function drawPlayerPose(a: ArtCanvas, look: HumanoidLook, pose: PlayerPos
         for (let x = 10; x <= 15; x++) P(x, fwd ? 6 : 3 + (x - 10), wood);
         P(15, fwd ? 5 : 8, look.a); P(15, fwd ? 6 : 7, '#ffffff');
       } else if (fwd) {
-        for (let x = 12; x <= 15; x++) P(x, 7, look.weapon === 'hammer' || look.weapon === 'axe' ? (x === 15 ? '#4a4a52' : wood) : steel);
-        if (look.weapon === 'hammer' || look.weapon === 'axe') { P(15, 6, '#4a4a52'); P(15, 8, '#4a4a52'); }
+        for (let x = 12; x <= 15; x++) P(x, 7, look.weapon === 'hammer' || look.weapon === 'axe' ? (x === 15 ? head : wood) : steel);
+        if (look.weapon === 'hammer' || look.weapon === 'axe') { P(15, 6, head); P(15, 8, head); }
       } else {
-        for (let y = 0; y <= 5; y++) P(12 + (y > 3 ? 1 : 0), y, look.weapon === 'hammer' || look.weapon === 'axe' ? (y < 2 ? '#4a4a52' : wood) : steel);
+        for (let y = 0; y <= 5; y++) P(12 + (y > 3 ? 1 : 0), y, look.weapon === 'hammer' || look.weapon === 'axe' ? (y < 2 ? head : wood) : steel);
       }
       break;
     }
@@ -321,12 +324,27 @@ export const MATERIAL_LOOKS: Record<string, Partial<HumanoidLook>> = {
   gold: { b: '#f2c14e', B: '#b8862a', l: '#d9a92e', f: '#7a5418', a: '#fff2b0' },
 };
 
-export interface GearVisual { mat: string; helm: string; cape: string; shield: string }
+export interface GearVisual { mat: string; helm: string; cape: string; shield: string; weapon?: string; wmat?: string }
+
+/** Sprite weapon kind for an item icon (sword1_steel → sword). */
+export function weaponKind(icon: string | undefined): HumanoidLook['weapon'] | undefined {
+  const i = icon ?? '';
+  if (/sword|blade/.test(i)) return 'sword';
+  if (/axe/.test(i)) return 'axe';
+  if (/mace|hammer|club/.test(i)) return 'hammer';
+  if (/staff|wand|rod/.test(i)) return 'staff';
+  if (/bow/.test(i)) return 'bow';
+  if (/dagger|knife/.test(i)) return 'dagger';
+  if (/spear|lance|pike/.test(i)) return 'spear';
+  return undefined;
+}
 
 /** Draw a class wearing material gear: cape behind, armour colours, coloured helmet, shield in front. */
 export function drawGearedPose(a: ArtCanvas, base: HumanoidLook, g: GearVisual, pose: PlayerPose) {
   const look: HumanoidLook = { ...base, ...(MATERIAL_LOOKS[g.mat] ?? {}) };
   if (g.helm) look.accessory = 'helmet';
+  if (g.weapon) look.weapon = g.weapon as HumanoidLook['weapon'];
+  if (g.wmat) look.w = g.wmat === 'gold' || g.wmat === 'bronze' ? MATERIAL_LOOKS[g.wmat].b : (MATERIAL_LOOKS[g.wmat]?.a ?? MATERIAL_LOOKS[g.wmat]?.b);
   const dy = pose === 'sit' ? 3 : 0;
   const capeC = g.cape ? (MATERIAL_LOOKS[g.cape]?.B ?? '#7a2a2a') : '';
   if (capeC) { a.rect(3, 7 + dy, 10, 7 - (pose === 'sit' ? 2 : 0), capeC); a.vline(2, 8 + dy, 13 + dy - (pose === 'sit' ? 2 : 0), '#1a1020'); a.vline(13, 8 + dy, 13 + dy - (pose === 'sit' ? 2 : 0), '#1a1020'); }

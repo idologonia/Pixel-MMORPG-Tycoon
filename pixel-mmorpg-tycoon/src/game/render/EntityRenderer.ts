@@ -10,7 +10,7 @@ import { TerrainId, TILE_SIZE } from '@/data/terrain';
 import type { GameSession } from '@/session/GameSession';
 import type { Actor } from '@/simulation/actors/Actor';
 import { ATTACK_COOLDOWN_TICKS } from '@/simulation/actors/combat';
-import { gearCode, MATERIAL_LOOKS, drawGearedPose, PLAYER_LOOKS, PLAYER_POSES, type GearVisual } from '../sprites/characterArt';
+import { gearCode, MATERIAL_LOOKS, drawGearedPose, PLAYER_LOOKS, PLAYER_POSES, type GearVisual, weaponKind } from '../sprites/characterArt';
 import { ArtCanvas, ART_SCALE } from '../sprites/ArtCanvas';
 import type { PlayerState } from '@/models/sim';
 import { audio } from '@/audio/AudioEngine';
@@ -215,7 +215,7 @@ export class EntityRenderer {
   /** Visible gear: set materials (armour, helm, cape, shield) or the old defense tier. */
   private gear(p: PlayerState): { tex: string; code: string } {
     const e = p.equipment;
-    const key = `${e.chest ?? ''}|${e.head ?? ''}|${e.back ?? ''}|${e.offhand ?? ''}|${p.classKey}`;
+    const key = `${e.chest ?? ''}|${e.head ?? ''}|${e.back ?? ''}|${e.offhand ?? ''}|${e.mainhand ?? ''}|${p.classKey}`;
     const hit = this.gearCache.get(p.id);
     if (hit && hit.key === key) return hit;
     const it = e.chest ? this.session.runtime.entities.get('items', e.chest) : undefined;
@@ -228,8 +228,11 @@ export class EntityRenderer {
       cape: e.back ? this.material(e.back) || 'crimson' : '',
       shield: off && /shield/i.test(off.icon ?? '') ? this.material(e.offhand) || 'iron' : '',
     };
+    const main = e.mainhand ? this.session.runtime.entities.get('items', e.mainhand) : undefined;
+    const wk = weaponKind(main?.icon);
+    if (wk) { g.weapon = wk; g.wmat = this.material(e.mainhand); }
     let out: { key: string; tex: string; code: string };
-    if (!this.material(e.chest) && !g.helm && !g.cape && !g.shield) out = { key, tex: ATLAS_KEY, code: gearCode(tier, !!e.head) };
+    if (!this.material(e.chest) && !g.helm && !g.cape && !g.shield && !g.weapon) out = { key, tex: ATLAS_KEY, code: gearCode(tier, !!e.head) };
     else out = { key, tex: this.gearTexture(p.classKey, g), code: '' };
     this.gearCache.set(p.id, out);
     return out;
@@ -237,7 +240,7 @@ export class EntityRenderer {
 
   /** Lazily paint one strip of poses for a class + gear combo. */
   private gearTexture(cls: string, g: GearVisual): string {
-    const name = `plg:${cls}:${g.mat}:${g.helm}:${g.cape}:${g.shield}`;
+    const name = `plg:${cls}:${g.mat}:${g.helm}:${g.cape}:${g.shield}:${g.weapon ?? ''}:${g.wmat ?? ''}`;
     if (this.scene.textures.exists(name)) return name;
     const base = PLAYER_LOOKS[cls] ?? PLAYER_LOOKS.warrior;
     const canvas = document.createElement('canvas');

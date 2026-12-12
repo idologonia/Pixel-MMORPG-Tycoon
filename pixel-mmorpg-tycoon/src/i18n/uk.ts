@@ -2235,4 +2235,17 @@ export const uk: Record<string, string> = {
   "full set, no more farming pieces": "повний комплект, більше не фармлю частинки",
   'Apprentice': 'Учень',
   'Hero': 'Герой',
+
+  "Change set tiers": "Змінити рівні комплектів",
+  "This merchant already sells every piece of that tier.": "Цей торговець уже продає всі речі цього рівня.",
+  "Stock gear": "Завезти спорядження",
+  "Added {n} pieces to the shelves.": "Додано {n} речей на полиці.",
+  "Remove gear from shop": "Прибрати спорядження з крамниці",
+  "Complete sets this merchant makes to order. Better tiers cost more; players only buy tiers they have reached.": "Повні комплекти, які цей торговець робить на замовлення. Кращі рівні дорожчі; гравці купують лише ті, до яких доросли.",
+  "Ticking a tier makes this merchant sell sets.": "Позначте рівень — і торговець почне продавати комплекти.",
+  "Players at this level or higher: {n}": "Гравців цього рівня чи вище: {n}",
+  "Put single pieces on the shelves": "Виставити окремі речі на полиці",
+  "Remove set pieces": "Прибрати речі комплектів",
+  "Gear for sale": "Спорядження на продаж",
+  "No merchant sells this tier. Open a blacksmith → Gear for sale and tick it.": "Жоден торговець не продає цей рівень. Відкрийте коваля → «Спорядження на продаж» і позначте його.",
 };

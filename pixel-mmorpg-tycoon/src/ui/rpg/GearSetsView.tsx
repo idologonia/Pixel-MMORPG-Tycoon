@@ -4,7 +4,7 @@ import { parseSet, SET_THEMES, SET_TIERS, setKey } from '@/data/gearSets';
 import { EQUIP_SLOTS, STAT_KEYS, rarityColor } from '@/data/rpgDefaults';
 import { t } from '@/i18n';
 import type { GameSession } from '@/session/GameSession';
-import { sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
+import { sellsSet, setPrice, worldSets } from '@/systems/rpg/gearSets';
 import { toast } from '@/stores/toastStore';
 import { useEntityList } from '../hooks/useEntities';
 import { ItemIcon } from './ItemIcon';
@@ -18,7 +18,7 @@ export function GearSetsView({ session, onBack, onOpen }: { session: GameSession
   const eco = session.runtime.rpg.economy;
   const info = parseSet(sel);
   const pieces = sets.get(sel) ?? [];
-  const sellers = npcs.filter(sellsSets);
+  const sellers = npcs.filter((n) => sellsSet(n, sel));
   const owners = session.runtime.sim.players.filter((p) => pieces.length > 0 && pieces.every((it) => p.equipment[it.slot] === it.id)).length;
   const total = (k: keyof (typeof pieces)[number]['stats']) => pieces.reduce((n, it) => n + (it.stats[k] ?? 0), 0);
   const add = () => {
@@ -36,7 +36,7 @@ export function GearSetsView({ session, onBack, onOpen }: { session: GameSession
           <div className="hint">{t('Complete outfits for players who don\'t want to collect every piece. Blacksmiths sell a whole set at once (10% cheaper than the pieces); every piece is also a normal item for loot, shops and quests.')}</div>
           {sets.size === 0 && <div className="feedback"><b>{t('This world has no gear sets yet.')}</b></div>}
           <button className="btn small primary" onClick={add}>+ {t('Add gear sets to this world')}</button>
-          <div className="hint">{sellers.length ? t('Sold by: {list}', { list: sellers.map((n) => n.name).slice(0, 6).join(', ') }) : t('Hire a blacksmith so players can buy sets.')}</div>
+          <div className="hint">{sellers.length ? t('Sold by: {list}', { list: sellers.map((n) => n.name).slice(0, 6).join(', ') }) : t('No merchant sells this tier. Open a blacksmith → Gear for sale and tick it.')}</div>
         </div>
         <div className="table-scroll scroll">
           <table className="data-table">

@@ -326,3 +326,8 @@ React UI ──(Zustand: інструмент, налаштування)──�
 - Set tiers: 1 / 5 / 10 / 18 / 26 / 36 / 50 (Novice → Legend). Set price ≈ `120 + 18·level^1.7`: lv5 ≈ 360, lv10 ≈ 920, lv18 ≈ 2300, lv50 ≈ 12,600. Old worlds are migrated automatically and set item ids are kept.
 - Players sell junk: gear that isn't an upgrade, duplicates, extra potions, and materials not needed for quests. Bags stay clean and there is more gold to spend on gear.
 - Set gear shows on characters: armour colours by material (12 materials), a coloured helmet, a cape and a shield.
+
+## v26 — visible weapons and merchant gear tiers
+
+- The weapon in hand matches what is equipped (sword, axe, mace, staff, bow, dagger, spear), coloured by its material.
+- NPC → Shop → **Gear for sale**: tick which set tiers a merchant makes (each shows its price and how many players have reached that level), or put single pieces of a chosen tier on the shelves. By default merchants sell tiers up to level 10. Better gear has to be unlocked for a specific merchant, and players buy only from merchants that sell it.

@@ -62,7 +62,7 @@ export interface NpcDef {
   inventory: ItemStack[];
   /** Coins the NPC carries (used for trading). */
   gold: number;
-  shop: { enabled: boolean; items: ShopEntry[]; /** Sells complete gear sets (blacksmiths always do). */ sellsSets?: boolean };
+  shop: { enabled: boolean; items: ShopEntry[]; /** Sells complete gear sets (blacksmiths always do). */ sellsSets?: boolean; /** Set tiers (0..6) sold as complete sets; unset = the first three (up to level 10). */ setTiers?: number[] };
   /** Working hours, 0–24. Outside them the NPC goes home and rests. */
   workStart: number;
   workEnd: number;

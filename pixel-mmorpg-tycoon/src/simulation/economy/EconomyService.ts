@@ -10,7 +10,7 @@ import type { WorldRuntime } from '../WorldRuntime';
 import type { ActorManager } from '../actors/ActorManager';
 import type { Actor } from '../actors/Actor';
 import { EventBus } from '@/core/EventBus';
-import { sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
+import { sellsSet, setPrice, worldSets } from '@/systems/rpg/gearSets';
 
 export type TradeKind = 'sale' | 'purchase' | 'restock' | 'loot' | 'harvest';
 
@@ -174,7 +174,7 @@ export class EconomyService {
     const buyer = this.resolve(buyerRef);
     const merchant = this.world.entities.get('npcs', merchantId);
     const pieces = worldSets(this.world.entities.list('items')).get(set);
-    if (!buyer || !merchant || !sellsSets(merchant) || !pieces?.length) return 0;
+    if (!buyer || !merchant || !sellsSet(merchant, set) || !pieces?.length) return 0;
     const price = setPrice(pieces, this.eco);
     if (buyer.getGold() < price) return 0;
     let inv = buyer.getInventory();

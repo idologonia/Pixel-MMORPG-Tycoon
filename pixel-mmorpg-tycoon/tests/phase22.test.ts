@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWorld } from './bench';
 import { createSetItems, SET_TIERS, targetSetPrice, upgradeSetItems } from '@/data/gearSets';
-import { MATERIAL_LOOKS } from '@/game/sprites/characterArt';
+import { MATERIAL_LOOKS, weaponKind } from '@/game/sprites/characterArt';
 
 describe('phase 22: gear economy and visible sets', () => {
   it('set tiers have no big level gaps and prices rise with level', () => {
@@ -31,5 +31,24 @@ describe('phase 22: gear economy and visible sets', () => {
     const sell = w.brain.junk(p);
     expect(sell.length).toBeGreaterThan(0);
     expect(sell.find((s) => s.itemId === potion.id)?.qty).toBe(6);
+  });
+
+  it('merchants sell only the set tiers they stock; unlocking a tier makes it buyable', () => {
+    const w = buildWorld({ size: 96, npcs: 10, seed: 4 });
+    const m0 = w.econ.merchants()[0];
+    w.rt.entities.update('npcs', m0.id, { shop: { ...m0.shop, sellsSets: true } });
+    const smith = w.rt.entities.get('npcs', m0.id)!;
+    const p = w.players.join()!;
+    p.classKey = 'warrior'; p.gold = 1e6; p.inventory = []; p.level = 20;
+    expect(w.econ.buySet(w.players.trader(p), smith.id, 'knight_3')).toBe(0);
+    w.rt.entities.update('npcs', smith.id, { shop: { ...smith.shop, setTiers: [0, 1, 2, 3] } });
+    expect(w.econ.buySet(w.players.trader(p), smith.id, 'knight_3')).toBeGreaterThan(2000);
+  });
+
+  it('weapons are recognised from item icons', () => {
+    expect(weaponKind('greatsword0_steel')).toBe('sword');
+    expect(weaponKind('bow2_verdant')).toBe('bow');
+    expect(weaponKind('staff0_arcane')).toBe('staff');
+    expect(weaponKind('mace0_gold')).toBe('hammer');
   });
 });

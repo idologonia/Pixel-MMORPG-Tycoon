@@ -2,7 +2,7 @@ import { serviceBuilding } from '@/data/buildings';
 import type { EntityId } from '@/core/ids';
 import { playerProfile, playerWeights, type SpotKind } from '@/data/playerTypes';
 import { Hotspots } from './Hotspots';
-import { sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
+import { merchantSetTiers, sellsSets, setPrice, worldSets } from '@/systems/rpg/gearSets';
 import { parseSet } from '@/data/gearSets';
 import type { ItemDef } from '@/models/rpg';
 import { TerrainId } from '@/data/terrain';
@@ -114,10 +114,12 @@ export class PlayerBrain {
     const rev = this.world.entities.colVersion.items;
     if (!this.setsCache || this.setsCache.rev !== rev) this.setsCache = { rev, sets: worldSets(this.world.entities.list('items')) };
     if (!this.setsCache.sets.size) return null;
-    let pick: { set: string; gain: number } | null = null;
+    const tiers = new Set<number>();
+    for (const m of this.econ.merchants()) if (sellsSets(m)) for (const k of merchantSetTiers(m)) tiers.add(k);
+    let pick: { set: string; gain: number; tier: number } | null = null;
     for (const [set, pieces] of this.setsCache.sets) {
       const info = parseSet(set);
-      if (!info || !info.theme.classes.includes(p.classKey) || info.tier.level > p.level) continue;
+      if (!info || !tiers.has(info.tier.key) || !info.theme.classes.includes(p.classKey) || info.tier.level > p.level) continue;
       if (pieces.every((it) => p.equipment[it.slot] === it.id)) continue;
       const price = setPrice(pieces, this.world.rpg.economy);
       if (price > p.gold * 0.85) continue;
@@ -126,12 +128,12 @@ export class PlayerBrain {
         const cur = p.equipment[it.slot] ? this.world.entities.get('items', p.equipment[it.slot]!) : undefined;
         gain += this.pm.itemScore(it) - (cur ? this.pm.itemScore(cur) : 0);
       }
-      if (gain > 6 && (!pick || gain > pick.gain)) pick = { set, gain };
+      if (gain > 6 && (!pick || gain > pick.gain)) pick = { set, gain, tier: info.tier.key };
     }
     if (!pick) return null;
     let merchantId: EntityId | null = null, bd = Infinity;
     for (const m of this.econ.merchants()) {
-      if (!sellsSets(m)) continue;
+      if (!sellsSets(m) || !merchantSetTiers(m).includes(pick.tier)) continue;
       const act = this.actors.actors.get(m.id);
       if (!act || act.state === 'dead') continue;
       const d = Math.hypot(act.x - a.x, act.y - a.y);
